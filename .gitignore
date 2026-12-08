@@ -9,3 +9,16 @@ rtl/db/
 rtl/incremental_db/
 rtl/*.qws
 rtl/*.qarlog
+
+# ModelSim per-run working libraries
+verification/work*/
+
+# ModelSim per-run working libraries
+verification/work*/
+**/__pycache__/
+
+# ModelSim per-run working libraries
+verification/work*/
+**/__pycache__/
+# recovery snapshots contain ModelSim binaries, not source
+artifacts/recovery/

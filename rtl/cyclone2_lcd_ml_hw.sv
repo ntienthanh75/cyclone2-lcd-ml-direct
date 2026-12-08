@@ -13,7 +13,11 @@ module cyclone2_lcd_ml_hw #(
     parameter integer PANEL_CALIBRATION = 1,
     parameter integer DIAGNOSTIC_BATCHES = HOLD_COMPARISON_MODE?3:1,
     parameter integer DIAGNOSTIC_INTERVAL_CYCLES = 1000000, // 200ms at5MHz
-    parameter integer TOUCH_DEBUG_MODE = 0 // production default; tb overrides for debug-LED checks
+    parameter integer TOUCH_DEBUG_MODE = 0, // production default; tb overrides for debug-LED checks
+    parameter integer FX2_ENABLE = 1, // 1: CY7C68013A slave-FIFO PC link on header H2 pins
+    // JTAG touch recorder (~900 LC): off in the production image so the FX2 link
+    // fits the EP2C5 budget; enable only for debug builds without FX2.
+    parameter integer JTAG_PROBE_ENABLE = 0
 ) (
     input  logic       clk50,
     input  logic       reset_n,
@@ -34,7 +38,15 @@ module cyclone2_lcd_ml_hw #(
     output logic       lcd_rd_n,
     output logic       lcd_rst_n,
     output logic [3:0] led,
-    output logic       buzzer_n
+    output logic       buzzer_n,
+    // CY7C68013A FX2 slave FIFO (header H2; H1 is the shared LCD header)
+    input  logic       fx2_flaga,
+    input  logic       fx2_flagb,
+    output logic       fx2_sloe,
+    output logic       fx2_slrd,
+    output logic       fx2_slwr,
+    output logic [1:0] fx2_fifoadr,
+    inout  wire  [15:0] fx2_fifodata
 );
     // Temporary hardware diagnostic mode. It keeps the LCD writer active and
     // replaces the normal result LEDs with touch-path observability.
@@ -92,12 +104,19 @@ module cyclone2_lcd_ml_hw #(
                 shutdown_latched <= 1'b1;
         end
     end
-    assign start_stream  = joy_prev[0] && !joy_sync[0];
+    logic fx2_cmd_finish, fx2_cmd_clear;
+    logic ml_busy;
+    // PC finish is accepted only when the ML pipeline is idle, so a result
+    // always belongs to the frame whose session was latched at stream start
+    assign start_stream  = (joy_prev[0] && !joy_sync[0]) || (fx2_cmd_finish && !ml_busy);
     assign clear_frame   = (joy_prev[1] && !joy_sync[1]) ||
-                           (joy_prev[2] && !joy_sync[2]);
+                           (joy_prev[2] && !joy_sync[2]) || fx2_cmd_clear;
     assign pipeline_reset_n = reset_n && !shutdown_latched;
 
-    logic       ml_busy, result_valid, result_accepted;
+    logic       result_valid, result_accepted;
+    logic       stream_done, input_frame_valid;
+    logic [7:0] input_pixel_index;
+    logic [3:0] input_pixel;
     logic [3:0] result_digit;
     logic [7:0] result_confidence;
     logic [15:0] result_margin;
@@ -220,12 +239,14 @@ module cyclone2_lcd_ml_hw #(
         .conversion_valid_debug(conversion_valid_debug), .conversion_adc_debug(conversion_adc_debug),
         .conversion_ordinal_debug(conversion_ordinal_debug), .reader_busy_debug(reader_busy_debug),
         .sample_valid_debug(sample_valid_debug), .raw_x_debug(raw_x_debug), .raw_y_debug(raw_y_debug),
-        .point_valid(point_valid), .point_x(point_x), .point_y(point_y)
+        .point_valid(point_valid), .point_x(point_x), .point_y(point_y),
+        .stream_done(stream_done), .input_frame_valid(input_frame_valid),
+        .input_pixel_index(input_pixel_index), .input_pixel(input_pixel)
     );
 
     // Passive, full-resolution event recorder. Capture survives pipeline shutdown
     // so a reset-inhibited point can never be mistaken for writer acceptance.
-    touch_jtag_probe debug_probe (
+    touch_jtag_probe #(.RECORDER_ENABLE(JTAG_PROBE_ENABLE)) debug_probe (
         .clk(proc_clk),.reset_n(reset_n),.sample_valid(sample_valid_debug),
         .capture_end(capture_end),.conversion_valid(conversion_valid_debug),.conversion_adc(conversion_adc_debug),
         .conversion_ordinal(conversion_ordinal_debug),.reader_busy(reader_busy_debug),.touch_cs_n(touch_cs_n),
@@ -264,6 +285,33 @@ module cyclone2_lcd_ml_hw #(
             end
         end
     end
+
+    // FX2 PC link: frame mirror + result packets to PC, finish/clear commands from PC
+    logic [15:0] fx2_session;
+    generate if (FX2_ENABLE) begin : fx2_link
+        fx2_pc_link link (
+            .clk(proc_clk), .reset_n(pipeline_reset_n),
+            .flaga(fx2_flaga), .flagb(fx2_flagb),
+            .sloe(fx2_sloe), .slrd(fx2_slrd), .slwr(fx2_slwr),
+            .fifoadr(fx2_fifoadr), .fifodata(fx2_fifodata),
+            .stream_start(start_stream), .stream_done(stream_done),
+            .input_frame_valid(input_frame_valid),
+            .input_pixel_index(input_pixel_index),
+            .input_pixel(input_pixel),
+            .result_valid(result_valid), .result_accepted(result_accepted),
+            .result_digit(result_digit), .result_confidence(result_confidence),
+            .result_margin(result_margin), .result_cycles(result_cycles),
+            .session_id(fx2_session),
+            .cmd_finish(fx2_cmd_finish), .cmd_clear(fx2_cmd_clear)
+        );
+    end else begin : fx2_off
+        assign fx2_sloe = 1'b1; assign fx2_slrd = 1'b1; assign fx2_slwr = 1'b1;
+        assign fx2_fifoadr = 2'b00;
+        assign fx2_fifodata = 16'hzzzz;
+        assign fx2_session = 16'd0;
+        assign fx2_cmd_finish = 1'b0; assign fx2_cmd_clear = 1'b0;
+    end
+    endgenerate
 
     // LED status protocol, all active-low:
     //   pressed channel: matching LED

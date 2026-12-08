@@ -1,0 +1,328 @@
+{
+  "objective": "Controlled fixed-center single hold: compare initial ADC batch with two later batches, separate contact-placement variation from within-hold variation",
+  "updated": "2026-11-16T21:32:54.936817",
+  "manager": "Codex; integrated and verified agent deliverables",
+  "agents": [
+    {
+      "task": "touch_rtl_review",
+      "delivered": [
+        "reader/recorder design review",
+        "diagnostic recorder TB, focused simulation PASS",
+        "SDC changed to11 first-stage flops"
+      ],
+      "last_turn": "usage limit before final SDC report; manager checked actual file and successful Quartus build"
+    },
+    {
+      "task": "datasheet_check",
+      "delivered": [
+        "independent public datasheet audit",
+        "legal/padding/timing/perconversion/N5/reset tests",
+        "seven positive plus one expected-negative focused checks PASS"
+      ]
+    },
+    {
+      "task": "diagnostic_integration",
+      "delivered": [
+        "offline analyzer and synthetic checks PASS",
+        "independent host layout/mode review"
+      ]
+    }
+  ],
+  "checks": {
+    "reader": {
+      "passed": true,
+      "expected_failure": false,
+      "returncode": 0,
+      "log": "reader.log",
+      "waveform": "reader.wlf"
+    },
+    "calibration": {
+      "passed": true,
+      "expected_failure": false,
+      "returncode": 0,
+      "log": "calibration.log",
+      "waveform": "calibration.wlf"
+    },
+    "lcd-full": {
+      "passed": true,
+      "expected_failure": false,
+      "returncode": 0,
+      "log": "lcd-full.log",
+      "waveform": "lcd-full.wlf"
+    },
+    "reader-release": {
+      "passed": true,
+      "expected_failure": false,
+      "returncode": 0,
+      "log": "reader-release.log",
+      "waveform": "reader-release.wlf"
+    },
+    "reader-release-irq": {
+      "passed": true,
+      "expected_failure": false,
+      "returncode": 0,
+      "log": "reader-release-irq.log",
+      "waveform": "reader-release-irq.wlf"
+    },
+    "reader-sync-safe": {
+      "passed": true,
+      "expected_failure": false,
+      "returncode": 0,
+      "log": "reader-sync-safe.log",
+      "waveform": "reader-sync-safe.wlf"
+    },
+    "capture": {
+      "passed": true,
+      "expected_failure": false,
+      "returncode": 0,
+      "log": "capture.log",
+      "waveform": "capture.wlf"
+    },
+    "reader-sync-bound": {
+      "passed": true,
+      "expected_failure": true,
+      "returncode": 1,
+      "log": "reader-sync-bound.log",
+      "waveform": "reader-sync-bound.wlf"
+    },
+    "trace": {
+      "passed": true,
+      "expected_failure": false,
+      "returncode": 0,
+      "log": "trace.log",
+      "waveform": "trace.wlf"
+    },
+    "wrapper": {
+      "passed": true,
+      "expected_failure": false,
+      "returncode": 0,
+      "log": "wrapper.log",
+      "waveform": "wrapper.wlf",
+      "points_csv": "wrapper-points.csv"
+    },
+    "reader-release-qualified": {
+      "passed": true,
+      "expected_failure": false,
+      "returncode": 0,
+      "log": "reader-release-qualified.log",
+      "waveform": "reader-release-qualified.wlf"
+    },
+    "reader-poison-padding": {
+      "passed": true,
+      "expected_failure": false,
+      "returncode": 0,
+      "log": "reader-poison-padding.log",
+      "waveform": "reader-poison-padding.wlf"
+    }
+  },
+  "full_simulation": "D:\\fpga\\cyclone2-lcd-ml-direct\\artifacts\\recovery\\20261115-120008-203230-conversion-trace-integrated\\summary.json",
+  "capture_corrective_run": "D:\\fpga\\cyclone2-lcd-ml-direct\\artifacts\\recovery\\20261115-123011-434062-conversion-capture-fixed\\summary.json",
+  "quartus": "artifacts/recovery/20261116-211356-387628-quartus",
+  "programming": "artifacts/recovery/20261116-213148-289290-center-hold-program",
+  "loaded_checksum": "0x0020BD31",
+  "sof_sha256": "6974b029d71d1bd5b4ad476f18bd668ca6b7b5cdaa7e5fe3b9e2afcb1fb72099",
+  "hardware_smoke": "artifacts/recovery/20261116-213158-630050-touch-smoke",
+  "armed_detail": "artifacts/recovery/20261115-135257-146977-touch-arm-detail",
+  "limits": [
+    "No analog RC/pin waveform evidence",
+    "Calibration200..3900 unmeasured",
+    "IRQ history only while reader idle and CS high",
+    "No persistent LCD stroke",
+    "No integrated ML physical validation",
+    "I/O timing constraints incomplete"
+  ],
+  "next": "Touch CENTER of sole cross, holdstill2seconds withoutlifting/sliding, thenrelease; green=>trialended; sayxong; dump andinspect hold-analysis.json beforeanyrefit.",
+  "current_target_agents": {
+    "datasheet_check": "implemented controller/rendering/tests and fixed two independently reviewed races",
+    "diagnostic_integration": "implemented target-aware host/analyzer/tests; independently reviewed integration and race fixes"
+  },
+  "armed_capture": "artifacts/recovery/20261116-213201-536588-touch-arm-detail",
+  "capture_mode": "legacy raw/point plus always-on target metadata, no per-conversion/IRQdetail; up to15records for5targets",
+  "physical_target_result": "first pass complete; corrected image last programmed and recorder armed; no new corrected-image dataset yet",
+  "prior_physical_touch_result": {
+    "evidence": "artifacts/recovery/20261115-135914-126342-touch-dump",
+    "events": 32,
+    "lost": 0,
+    "batches": 1,
+    "accepted_points": 1,
+    "raw_x_samples": [
+      1604,
+      1604,
+      1605,
+      1606
+    ],
+    "raw_y_samples": [
+      2683,
+      2588,
+      2676,
+      2714
+    ],
+    "raw_average": [
+      1604,
+      2665
+    ],
+    "calibrated_point": [
+      121,
+      159
+    ],
+    "idle_irq_release_burst_edges": 21,
+    "burst_duration_us": 15.8,
+    "first_press_to_burst_s": 2.5014096,
+    "independent_review": "diagnostic_integration confirmed sequence, arithmetic, wrap timing and inference limits",
+    "recorder": "frozen after dump"
+  },
+  "target_verification": {
+    "baseline": "artifacts/recovery/20261115-145932-343094-fixed-target-integrated",
+    "baseline_note": "16of17oracles met; wrapper-target resetLEDassertion failed, resetbehavior corrected",
+    "corrective": "artifacts/recovery/20261115-150353-883340-fixed-target-reviewed",
+    "corrective_results": "all4passed: controller, targetwrapper, legacywrapper, recorder",
+    "renderer": "all5centers exact29pixelcross andclippedcorners; unchangedsource sincepass",
+    "host_mock": "artifacts/recovery/20261115-150001-670083-capture-host-offline",
+    "python_tests": "verification/touch_diagnostics_test.py exit0",
+    "physical_alignment": "notyetvalidated"
+  },
+  "first_five_target_result": {
+    "evidence": "artifacts/recovery/20261115-151608-410103-touch-dump",
+    "events": 15,
+    "lost": 0,
+    "status": "complete_five_bound_targets",
+    "training_ids": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "held_out_ids": [
+      4
+    ]
+  },
+  "active_calibration": {
+    "model": "four-corner independent-axis OLS Q16",
+    "x_input": "raw_y",
+    "x_slope_q16": -5759,
+    "x_intercept_q16": 22064945,
+    "y_input": "raw_x",
+    "y_slope_q16": 4441,
+    "y_intercept_q16": -1372753,
+    "fit_report": "artifacts/recovery/20261115-203619-305914-four-corner-calibration/report.json",
+    "heldout_integer_prediction": [
+      159,
+      118
+    ],
+    "heldout_target": [
+      160,
+      120
+    ],
+    "max_training_axis_residual_pixels": 7,
+    "validation": "two freshfive-target passes show between-contact variation; newestRMSE7.99/maxaxis11/maxradius12.08; noaccuracyacceptance/refit"
+  },
+  "panel_checks": {
+    "simulation": "artifacts/recovery/20261115-204323-396939-panel-calibration-oracle-fixed/summary.json",
+    "result": "five selected suites passed; fitter unit passed",
+    "RTL_review": "diagnostic_integration confirmed coefficients, signed arithmetic, rounding/clamp and forwarding",
+    "DeepSeek_review": "synthetic arithmetic only; Relace;0.002983348USD",
+    "physical_accuracy": "freshrepeat retained20261116-203224; residuals insufficient for accuracy signoff"
+  },
+  "corrected_image_physical_validation": {
+    "evidence": "artifacts/recovery/20261116-203224-172201-touch-dump",
+    "events": 15,
+    "lost": 0,
+    "bindings": "complete_five_bound_targets",
+    "residuals_xy_pixels": [
+      [
+        15,
+        -8
+      ],
+      [
+        11,
+        -7
+      ],
+      [
+        5,
+        5
+      ],
+      [
+        8,
+        7
+      ],
+      [
+        9,
+        -3
+      ]
+    ],
+    "rmse_2d_pixels": 11.933147112141038,
+    "maximum_axis_error_pixels": 15,
+    "maximum_radial_error_pixels": 17,
+    "center_residual": [
+      9,
+      -3
+    ],
+    "calibration_coefficients_unchanged": true,
+    "interpretation": "Five captures complete; terminal state retained center cross and ignored extra presses. Correct axis mapping confirmed numerically; calibration accuracy remains unaccepted."
+  },
+  "ui_completion": {
+    "after_five_targets": "uniform green07E0, no cross; four LEDs on",
+    "restart": "centerjoystick fallingedge onlyafterDONE",
+    "data": "restart preserves records; host splits completedruns, preservespartialruns, no best-runselection or automaticfit",
+    "tests": "artifacts/recovery/20261116-204717-358678-target-completion-ui/summary.json all5pass",
+    "independent_review": "diagnostic_integration no blocking issue; actual controllerrestart and adversarialmultirun checks passed",
+    "operator_confirmation": "pending new image physical observation"
+  },
+  "latest_five_target_validation": {
+    "evidence": "artifacts/recovery/20261116-210234-124707-touch-dump",
+    "events": 15,
+    "lost": 0,
+    "status": "complete_five_bound_targets",
+    "residuals": [
+      [
+        11,
+        5
+      ],
+      [
+        5,
+        -4
+      ],
+      [
+        -3,
+        6
+      ],
+      [
+        2,
+        5
+      ],
+      [
+        7,
+        -3
+      ]
+    ],
+    "rmse_2d_pixels": 7.987490219086343,
+    "maximum_axis_error_pixels": 11,
+    "maximum_radius_pixels": 12.083045973594572,
+    "operator_green_completion_confirmed": true,
+    "calibration_refit": false
+  },
+  "current_experiment": {
+    "profile": "single_center_three_batch_hold",
+    "fixed_target": [
+      160,
+      120
+    ],
+    "metadata_id": 4,
+    "adc_batches": 3,
+    "interval_cycles": 1000000,
+    "proc_clock_hz": 5000000,
+    "interval_note": "200ms observation wait after publication, not a datasheet settling constant",
+    "spi": "unchanged625kHz and24clock frame",
+    "calibration": "unchangedQ16",
+    "irq": "busy levels ignored; observed idlehigh cancels remaining repeat; pending qualifiedraw/point pair consumed before end",
+    "completion": "green after physical release; trial end can be incomplete, hostchecks",
+    "recording": "arm-detail exactlyone hold per epoch;33batchrecords plus idleIRQ edges;64slotcapacity",
+    "status": "armed; awaiting human singlehold"
+  },
+  "controlled_hold_checks": {
+    "RTL": "artifacts/recovery/20261116-211356-418086-center-hold-integrated/summary.json all7pass",
+    "unit": "Pythondiagnostics+fittertestsPASS includingunknownprefixrefusal",
+    "agent": "diagnostic_integration controller/TB implementation andindependentreview; foundhostfalsepassprefix andmanagerfixed/tested",
+    "pin_timing": "unchanged; externalIOconstraints stillincomplete"
+  }
+}

@@ -16,6 +16,14 @@ module cyclone2_lcd_ml_hw_tb;
     wire lcd_cs_n,lcd_rs,lcd_wr_n,lcd_rd_n,lcd_rst_n;
     wire [3:0] led;
     wire buzzer_n;
+    // FX2 slave-FIFO PC link (header H2). This tb plays no PC: EP2 OUT is
+    // empty (flaga=0, so no PC->FPGA commands arrive) and EP6 IN always has
+    // space (flagb=1, so FPGA->PC packets may be written). Link outputs go
+    // to dummy wires; fx2_fifodata stays Z unless the link drives it.
+    reg fx2_flaga=0,fx2_flagb=1;
+    wire fx2_sloe,fx2_slrd,fx2_slwr;
+    wire [1:0] fx2_fifoadr;
+    wire [15:0] fx2_fifodata;
     reg passed=0;
     reg [11:0] target_x=0,target_y=0;
     reg [15:0] response=0;
@@ -26,7 +34,7 @@ module cyclone2_lcd_ml_hw_tb;
     time last_spi_edge=0;
     always #10 clk50=~clk50;
     always @(posedge clk50) source_edges=source_edges+1;
-    cyclone2_lcd_ml_hw dut (.*);
+    cyclone2_lcd_ml_hw #(.JTAG_PROBE_ENABLE(1)) dut (.*); // recorder present in sim
     defparam dut.HOLD_COMPARISON_MODE=CHECK_HOLD_CENTER?1:0;
     defparam dut.TARGET_TEST_MODE=(CHECK_TARGET_TEST||CHECK_HOLD_CENTER)?1:0;
     defparam dut.PANEL_CALIBRATION=CHECK_PANEL_CALIBRATION?1:0;
@@ -151,17 +159,17 @@ module cyclone2_lcd_ml_hw_tb;
             repeat(6000) @(negedge dut.proc_clk);
             if(points!=3 || total_tx!=24 || target_renders!=1 || target_metadata!=3 || dut.target_done || offers || accepts)
                 $fatal(1,"Hold must collect exactly3batches without redraw/fourthbatch/earlyDONE");
-            if(dut.debug_probe.recorder.stored_count!=34 || dut.debug_probe.recorder.lost_count!=0 ||
-               !dut.debug_probe.recorder.epoch_stopped || dut.debug_probe.recorder.next_sequence!=34)
+            if(dut.debug_probe.recorder_on.recorder.stored_count!=34 || dut.debug_probe.recorder_on.recorder.lost_count!=0 ||
+               !dut.debug_probe.recorder_on.recorder.epoch_stopped || dut.debug_probe.recorder_on.recorder.next_sequence!=34)
                 $fatal(1,"Hold detail prefix must stop after thirdpoint withoutloss");
             for(j=0;j<3;j=j+1)
-                if(dut.debug_probe.recorder.records[1+11*j][115:112]!=5 || dut.debug_probe.recorder.records[1+11*j][26:24]!=4)
+                if(dut.debug_probe.recorder_on.recorder.records[1+11*j][115:112]!=5 || dut.debug_probe.recorder_on.recorder.records[1+11*j][26:24]!=4)
                     $fatal(1,"Hold metadata must bind every batch to fixedcenter");
             pen_irq_n=1;wait(dut.target_done);wait(dut.lcd_ready);repeat(30) @(negedge dut.proc_clk);
             if(!dut.lcd_writer.completion_frame) $fatal(1,"Hold completion must be green afterrelease");
             joystick_press_n=0;repeat(8) @(negedge dut.proc_clk);joystick_press_n=1;
             wait(dut.target_active);#2;
-            if(dut.target_id!=4 || target_renders!=2 || dut.target_done || dut.debug_probe.recorder.stored_count!=34)
+            if(dut.target_id!=4 || target_renders!=2 || dut.target_done || dut.debug_probe.recorder_on.recorder.stored_count!=34)
                 $fatal(1,"Hold restart must reset samecenter withoutclearing data");
             $fclose(csv);$display("PASS: fixedcenter oneunliftedhold, exactly3freshbatches, norecenter/noextraLCDaccept, release/green/restart,34retaineddetailrecords");
             passed=1;$finish;
@@ -192,14 +200,14 @@ module cyclone2_lcd_ml_hw_tb;
             wait(dut.target_done);repeat(20) @(negedge dut.proc_clk);
             if(points!=5 || total_tx!=40 || offers!=0 || accepts!=0 || target_renders!=5 || target_metadata!=5)
                 $fatal(1,"Five-target counts, metadata or touch-is-not-render policy failed");
-            if(dut.debug_probe.recorder.stored_count!=15 || dut.debug_probe.recorder.lost_count!=0)
+            if(dut.debug_probe.recorder_on.recorder.stored_count!=15 || dut.debug_probe.recorder_on.recorder.lost_count!=0)
                 $fatal(1,"Target recorder capacity/association failed");
             for(j=0;j<5;j=j+1) begin
-                if(dut.debug_probe.recorder.records[3*j][115:112]!=5 ||
-                   dut.debug_probe.recorder.records[3*j][26:24]!=j ||
-                   dut.debug_probe.recorder.records[3*j+1][115:112]!=0 ||
-                   dut.debug_probe.recorder.records[3*j+2][115:112]!=1 ||
-                   dut.debug_probe.recorder.records[3*j+2][2])
+                if(dut.debug_probe.recorder_on.recorder.records[3*j][115:112]!=5 ||
+                   dut.debug_probe.recorder_on.recorder.records[3*j][26:24]!=j ||
+                   dut.debug_probe.recorder_on.recorder.records[3*j+1][115:112]!=0 ||
+                   dut.debug_probe.recorder_on.recorder.records[3*j+2][115:112]!=1 ||
+                   dut.debug_probe.recorder_on.recorder.records[3*j+2][2])
                     $fatal(1,"Target metadata/raw/point ordering or false writer acceptance");
             end
             if(led!==4'b0000) $fatal(1,"All four LEDs must signal target test completed");
@@ -210,7 +218,7 @@ module cyclone2_lcd_ml_hw_tb;
             joystick_press_n=1;
             wait(dut.target_active && dut.target_id==0);repeat(20) @(negedge dut.proc_clk);
             if(dut.target_done || dut.lcd_writer.completion_frame || target_renders!=6 ||
-               dut.debug_probe.recorder.stored_count!=15 || dut.debug_probe.recorder.lost_count!=0)
+               dut.debug_probe.recorder_on.recorder.stored_count!=15 || dut.debug_probe.recorder_on.recorder.lost_count!=0)
                 $fatal(1,"Center-button restart failed or discarded prior records");
             $fclose(csv);
             $display("PASS: five fixed targets independent of measuredXY, draw completion/arm, held press noadvance, release advance, metadata/raw/point, completionLEDs");
@@ -234,10 +242,10 @@ module cyclone2_lcd_ml_hw_tb;
                 $fatal(1,"Held diagnostic repeated beyond limit or redrew LCD");
             if(dut.debug_point_x!==9'd159 || dut.debug_point_y!==9'd119)
                 $fatal(1,"Later held batch replaced first displayed point");
-            if(dut.debug_probe.recorder.stored_count!=6 || dut.debug_probe.recorder.lost_count!=0 ||
-               !dut.debug_probe.recorder.records[1][2] ||
-               dut.debug_probe.recorder.records[3][4] || dut.debug_probe.recorder.records[3][2] ||
-               dut.debug_probe.recorder.records[5][4] || dut.debug_probe.recorder.records[5][2])
+            if(dut.debug_probe.recorder_on.recorder.stored_count!=6 || dut.debug_probe.recorder_on.recorder.lost_count!=0 ||
+               !dut.debug_probe.recorder_on.recorder.records[1][2] ||
+               dut.debug_probe.recorder_on.recorder.records[3][4] || dut.debug_probe.recorder_on.recorder.records[3][2] ||
+               dut.debug_probe.recorder_on.recorder.records[5][4] || dut.debug_probe.recorder_on.recorder.records[5][2])
                 $fatal(1,"Held diagnostic recorder disagrees with first-point LCD policy");
             release_and_rearm;
             $fclose(csv);
@@ -258,16 +266,16 @@ module cyclone2_lcd_ml_hw_tb;
         if(points!=3 || total_tx!=24) $fatal(1,"Held wrapper press retriggered");
         // Independent wrapper oracle: recorder must match actual pre-edge
         // writer acceptances, including the startup rejection.
-        if(dut.debug_probe.recorder.stored_count!=6 || dut.debug_probe.recorder.lost_count!=0)
+        if(dut.debug_probe.recorder_on.recorder.stored_count!=6 || dut.debug_probe.recorder_on.recorder.lost_count!=0)
             $fatal(1,"Wrapper recorder missed sample/point events");
-        if(dut.debug_probe.recorder.records[1][115:112]!==4'd1 ||
-           dut.debug_probe.recorder.records[1][47:36]!==12'd2050 ||
-           dut.debug_probe.recorder.records[1][35:24]!==12'd3150 ||
-           dut.debug_probe.recorder.records[1][23:15]!==9'd159 ||
-           dut.debug_probe.recorder.records[1][14:6]!==9'd190 ||
-           dut.debug_probe.recorder.records[1][5:2]!==4'b1100 ||
-           dut.debug_probe.recorder.records[3][5:2]!==4'b1111 ||
-           dut.debug_probe.recorder.records[5][5:2]!==4'b1111)
+        if(dut.debug_probe.recorder_on.recorder.records[1][115:112]!==4'd1 ||
+           dut.debug_probe.recorder_on.recorder.records[1][47:36]!==12'd2050 ||
+           dut.debug_probe.recorder_on.recorder.records[1][35:24]!==12'd3150 ||
+           dut.debug_probe.recorder_on.recorder.records[1][23:15]!==9'd159 ||
+           dut.debug_probe.recorder_on.recorder.records[1][14:6]!==9'd190 ||
+           dut.debug_probe.recorder_on.recorder.records[1][5:2]!==4'b1100 ||
+           dut.debug_probe.recorder_on.recorder.records[3][5:2]!==4'b1111 ||
+           dut.debug_probe.recorder_on.recorder.records[5][5:2]!==4'b1111)
             $fatal(1,"Recorder data disagree with wrapper actual acceptance oracle");
         pen_irq_n=1;
         // Coordinate-debug mode intentionally overrides normal center-button LEDs.

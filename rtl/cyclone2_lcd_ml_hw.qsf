@@ -70,3 +70,28 @@ set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to joystick_press_n
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to touch_irq_n
 
 set_global_assignment -name SYSTEMVERILOG_FILE touch_target_test.sv
+set_global_assignment -name SYSTEMVERILOG_FILE fx2_pc_link.sv
+# FX2 slave FIFO on header H2 (H1 is shared with the LCD module)
+set_location_assignment PIN_58 -to fx2_fifodata[0]
+set_location_assignment PIN_57 -to fx2_fifodata[1]
+set_location_assignment PIN_55 -to fx2_fifodata[2]
+set_location_assignment PIN_53 -to fx2_fifodata[3]
+set_location_assignment PIN_52 -to fx2_fifodata[4]
+set_location_assignment PIN_51 -to fx2_fifodata[5]
+set_location_assignment PIN_48 -to fx2_fifodata[6]
+set_location_assignment PIN_47 -to fx2_fifodata[7]
+set_location_assignment PIN_45 -to fx2_fifodata[8]
+set_location_assignment PIN_44 -to fx2_fifodata[9]
+set_location_assignment PIN_43 -to fx2_fifodata[10]
+set_location_assignment PIN_42 -to fx2_fifodata[11]
+set_location_assignment PIN_41 -to fx2_fifodata[12]
+set_location_assignment PIN_40 -to fx2_fifodata[13]
+set_location_assignment PIN_32 -to fx2_fifodata[14]
+set_location_assignment PIN_31 -to fx2_fifodata[15]
+set_location_assignment PIN_30 -to fx2_flaga
+set_location_assignment PIN_28 -to fx2_flagb
+set_location_assignment PIN_27 -to fx2_sloe
+set_location_assignment PIN_26 -to fx2_slrd
+set_location_assignment PIN_87 -to fx2_slwr
+set_location_assignment PIN_144 -to fx2_fifoadr[0]
+set_location_assignment PIN_3 -to fx2_fifoadr[1]
