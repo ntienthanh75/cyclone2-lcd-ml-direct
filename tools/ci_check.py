@@ -36,16 +36,18 @@ init_re = re.compile(r'init_file\("([^"]+)"\)')
 for sv in sorted((ROOT / "rtl").rglob("*.sv")):
     for m in init_re.finditer(sv.read_text(encoding="utf-8")):
         ref = m.group(1)
-        p = Path(ref)
-        if not p.is_absolute():
-            p = (sv.parent / ref).resolve()
+        if re.match(r"^[A-Za-z]:[\\/]", ref) or ref.startswith("/"):
+            # absolute build-machine path (e.g. D:/fpga/...): map onto this
+            # repo root by filename - portable across Windows and CI Linux
+            name = Path(ref.replace("\\", "/")).name
+            cand = ROOT / "artifacts" / name
+            if cand.exists():
+                p = cand
+            else:
+                hits = list(ROOT.rglob(name))
+                p = hits[0] if hits else cand
         else:
-            # absolute build-machine path: map drive path onto repo root
-            p = ROOT / Path(ref).name if (ROOT / "artifacts" / Path(ref).name).exists() else ROOT / Path(*Path(ref).parts[3:])
-            if not p.exists():
-                # fall back: match by filename anywhere under repo
-                cand = list(ROOT.rglob(Path(ref).name))
-                p = cand[0] if cand else p
+            p = (sv.parent / ref).resolve()
         check(f"init_file resolves: {sv.relative_to(ROOT)} -> {ref}", p.exists() and p.stat().st_size > 0, str(p))
 
 # 3. production defaults in the board top
