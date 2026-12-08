@@ -53,10 +53,10 @@ module ml_inference_boundary #(
   wire [7:0] l1_data, l2_data;
   wire [31:0] b1_data, b2_data;
 
-  altsyncram #(.operation_mode("ROM"),.width_a(8),.widthad_a(13),.numwords_a(6272),.outdata_reg_a("UNREGISTERED"),.init_file("../../artifacts/weights_l1.mif"),.lpm_type("altsyncram")) l1_rom (.clock0(clk),.address_a(l1_addr),.q_a(l1_data));
-  altsyncram #(.operation_mode("ROM"),.width_a(8),.widthad_a(9),.numwords_a(320),.outdata_reg_a("UNREGISTERED"),.init_file("../../artifacts/weights_l2.mif"),.lpm_type("altsyncram")) l2_rom (.clock0(clk),.address_a(l2_addr),.q_a(l2_data));
-  altsyncram #(.operation_mode("ROM"),.width_a(32),.widthad_a(6),.numwords_a(32),.outdata_reg_a("UNREGISTERED"),.init_file("../../artifacts/bias_l1.mif"),.lpm_type("altsyncram")) b1_rom (.clock0(clk),.address_a(b1_addr),.q_a(b1_data));
-  altsyncram #(.operation_mode("ROM"),.width_a(32),.widthad_a(4),.numwords_a(10),.outdata_reg_a("UNREGISTERED"),.init_file("../../artifacts/bias_l2.mif"),.lpm_type("altsyncram")) b2_rom (.clock0(clk),.address_a(b2_addr),.q_a(b2_data));
+  altsyncram #(.operation_mode("ROM"),.width_a(8),.widthad_a(13),.numwords_a(6272),.outdata_reg_a("UNREGISTERED"),.init_file("D:/fpga/cyclone2-lcd-ml-direct/artifacts/weights_l1.mif"),.lpm_type("altsyncram")) l1_rom (.clock0(clk),.address_a(l1_addr),.q_a(l1_data));
+  altsyncram #(.operation_mode("ROM"),.width_a(8),.widthad_a(9),.numwords_a(320),.outdata_reg_a("UNREGISTERED"),.init_file("D:/fpga/cyclone2-lcd-ml-direct/artifacts/weights_l2.mif"),.lpm_type("altsyncram")) l2_rom (.clock0(clk),.address_a(l2_addr),.q_a(l2_data));
+  altsyncram #(.operation_mode("ROM"),.width_a(32),.widthad_a(6),.numwords_a(32),.outdata_reg_a("UNREGISTERED"),.init_file("D:/fpga/cyclone2-lcd-ml-direct/artifacts/bias_l1.mif"),.lpm_type("altsyncram")) b1_rom (.clock0(clk),.address_a(b1_addr),.q_a(b1_data));
+  altsyncram #(.operation_mode("ROM"),.width_a(32),.widthad_a(4),.numwords_a(10),.outdata_reg_a("UNREGISTERED"),.init_file("D:/fpga/cyclone2-lcd-ml-direct/artifacts/bias_l2.mif"),.lpm_type("altsyncram")) b2_rom (.clock0(clk),.address_a(b2_addr),.q_a(b2_data));
 
   assign busy = (state != IDLE && state != FINISH && state != REJECT_FRAME);
 

@@ -5,7 +5,16 @@
 // not meet timing.  The touch reader, frame adapter, and ML core all run in
 // the same derived clock domain so that the one-cycle frame stream is not
 // lost at a clock-domain boundary.
-module cyclone2_lcd_ml_hw (
+module cyclone2_lcd_ml_hw #(
+    // Temporary bounded initial/held comparison image, NOT a settling fix.
+    // Other reader/pipeline clients retain their one-batch defaults.
+    parameter integer HOLD_COMPARISON_MODE = 0,
+    parameter integer TARGET_TEST_MODE = 0,
+    parameter integer PANEL_CALIBRATION = 1,
+    parameter integer DIAGNOSTIC_BATCHES = HOLD_COMPARISON_MODE?3:1,
+    parameter integer DIAGNOSTIC_INTERVAL_CYCLES = 1000000, // 200ms at5MHz
+    parameter integer TOUCH_DEBUG_MODE = 0 // production default; tb overrides for debug-LED checks
+) (
     input  logic       clk50,
     input  logic       reset_n,
     input  logic       joystick_1_n,
@@ -27,6 +36,8 @@ module cyclone2_lcd_ml_hw (
     output logic [3:0] led,
     output logic       buzzer_n
 );
+    // Temporary hardware diagnostic mode. It keeps the LCD writer active and
+    // replaces the normal result LEDs with touch-path observability.
     // Toggle every five 50 MHz edges: 50 MHz / 10 = 5 MHz.
     logic [2:0] div_count;
     logic       proc_clk;
@@ -91,17 +102,102 @@ module cyclone2_lcd_ml_hw (
     logic [7:0] result_confidence;
     logic [15:0] result_margin;
     logic [31:0] result_cycles;
+    logic sample_valid_debug;
+    logic conversion_valid_debug,reader_busy_debug;
+    logic [11:0] conversion_adc_debug;
+    logic [2:0] conversion_ordinal_debug;
+    logic [11:0] raw_x_debug,raw_y_debug;
     logic point_valid;
     logic [8:0] point_x, point_y;
     logic lcd_ready;
     logic [3:0] displayed_digit;
     logic [20:0] submit_ack_count;
     logic [21:0] result_ack_count;
+    logic touch_irq_seen;
+    logic touch_point_seen;
+    logic lcd_touch_armed;
+    logic [18:0] touch_release_count;
+    logic lcd_point_valid;
+    logic [8:0] debug_point_x;
+    logic [8:0] debug_point_y;
 
-    // CLOCK_DIV=3 gives approximately 833 kHz touch SCLK in the 5 MHz
-    // processing domain, within the XPT2046 reader's intended range.
+    // The diagnostic LCD redraw is a full frame. Accept only the first calibrated
+    // point of a press; otherwise a noisy IRQ/repeated sample can replace the
+    // line with a later coordinate while the same finger is still down.
+    assign lcd_point_valid = !TARGET_TEST_MODE && point_valid && lcd_touch_armed;
+    logic [2:0] target_id;
+    logic [8:0] target_x,target_y;
+    logic target_draw_valid,target_active,target_done;
+    logic reader_busy_previous,press_previous,target_active_previous;
+    wire capture_end=HOLD_COMPARISON_MODE && target_active_previous && !target_active;
+    wire target_restart=TARGET_TEST_MODE && target_done && press_previous && !press_sync;
+    wire target_event_valid=TARGET_TEST_MODE && target_active && reader_busy_debug && !reader_busy_previous;
+    // Mask only idle starts until a fixed target is fully drawn/armed.
+    // During an actual ADC transaction retain real IRQ semantics.
+    wire reader_irq_n=(TARGET_TEST_MODE && !target_active && !reader_busy_debug)?1'b1:irq_sync;
+    always_ff @(posedge proc_clk or negedge reset_n)
+        if(!reset_n) begin reader_busy_previous<=1'b0;press_previous<=1'b1;target_active_previous<=1'b0;end
+        else begin reader_busy_previous<=reader_busy_debug;press_previous<=press_sync;target_active_previous<=target_active;end
+    touch_target_test #(.SINGLE_CENTER(HOLD_COMPARISON_MODE),
+        .REQUIRED_SAMPLES(HOLD_COMPARISON_MODE?3:1)) target_test (
+        .clk(proc_clk),.reset_n(pipeline_reset_n),.lcd_ready(lcd_ready),
+        .reader_busy(reader_busy_debug),.restart(target_restart),.sample_valid(sample_valid_debug),.point_valid(point_valid),.irq_n(irq_sync),.target_id(target_id),
+        .target_x(target_x),.target_y(target_y),.draw_valid(target_draw_valid),
+        .target_active(target_active),.done(target_done)
+    );
+
+    always_ff @(posedge proc_clk or negedge reset_n) begin
+        if (!reset_n) begin
+            lcd_touch_armed <= 1'b1;
+            touch_release_count <= 19'd0;
+        end else if (clear_frame) begin
+            lcd_touch_armed <= 1'b1;
+            touch_release_count <= 19'd0;
+        end else if (!irq_sync) begin
+            touch_release_count <= 13'd0;
+            if (point_valid && lcd_touch_armed)
+                lcd_touch_armed <= 1'b0;
+        end else if (touch_release_count != 19'd500000) begin
+            touch_release_count <= touch_release_count + 1'b1;
+        end else begin
+            lcd_touch_armed <= 1'b1;
+        end
+    end
+
+    always_ff @(posedge proc_clk or negedge reset_n) begin
+        if (!reset_n) begin
+            touch_irq_seen <= 1'b0;
+            touch_point_seen <= 1'b0;
+            debug_point_x <= 9'd0;
+            debug_point_y <= 9'd0;
+        end else begin
+            if (clear_frame) begin
+                touch_irq_seen <= 1'b0;
+                touch_point_seen <= 1'b0;
+            end else begin
+                if (!irq_sync)
+                    touch_irq_seen <= 1'b1;
+                if (point_valid)
+                    touch_point_seen <= 1'b1;
+                if (lcd_point_valid) begin
+                    debug_point_x <= point_x;
+                    debug_point_y <= point_y;
+                end
+            end
+        end
+    end
+
+    // CLOCK_DIV=4 gives 625kHz SCLK. The 800ns half-cycle allows the
+    // XPT2046's 200ns maximum DOUT delay plus the two-stage synchronizer
+    // to settle before the reader samples MISO. DIV=3 failed this bound
+    // in the pin-level delayed-slave regression.
     touch_ml_scanpipe_top #(
-        .TOUCH_CLOCK_DIV(3),
+        .TOUCH_CLOCK_DIV(4),
+        // Same100ms release policy as the LCD gate, now also enforced by reader.
+        .RELEASE_CONFIRM_CYCLES(500000),
+        .PANEL_CALIBRATION(PANEL_CALIBRATION),
+        .DIAGNOSTIC_BATCHES(DIAGNOSTIC_BATCHES),
+        .DIAGNOSTIC_INTERVAL_CYCLES(DIAGNOSTIC_INTERVAL_CYCLES),
         .CONFIDENCE_THRESHOLD(0),
         .MARGIN_THRESHOLD(0)
     ) pipeline (
@@ -109,7 +205,7 @@ module cyclone2_lcd_ml_hw (
         .reset_n(pipeline_reset_n),
         .clear_frame(clear_frame),
         .start_stream(start_stream),
-        .touch_irq_n(irq_sync),
+        .touch_irq_n(reader_irq_n),
         .touch_miso(miso_sync),
         .touch_cs_n(touch_cs_n),
         .touch_sclk(touch_sclk),
@@ -121,12 +217,29 @@ module cyclone2_lcd_ml_hw (
         .result_confidence(result_confidence),
         .result_margin(result_margin),
         .result_cycles(result_cycles),
+        .conversion_valid_debug(conversion_valid_debug), .conversion_adc_debug(conversion_adc_debug),
+        .conversion_ordinal_debug(conversion_ordinal_debug), .reader_busy_debug(reader_busy_debug),
+        .sample_valid_debug(sample_valid_debug), .raw_x_debug(raw_x_debug), .raw_y_debug(raw_y_debug),
         .point_valid(point_valid), .point_x(point_x), .point_y(point_y)
     );
 
-    lcd_live_writer lcd_writer (
+    // Passive, full-resolution event recorder. Capture survives pipeline shutdown
+    // so a reset-inhibited point can never be mistaken for writer acceptance.
+    touch_jtag_probe debug_probe (
+        .clk(proc_clk),.reset_n(reset_n),.sample_valid(sample_valid_debug),
+        .capture_end(capture_end),.conversion_valid(conversion_valid_debug),.conversion_adc(conversion_adc_debug),
+        .conversion_ordinal(conversion_ordinal_debug),.reader_busy(reader_busy_debug),.touch_cs_n(touch_cs_n),
+        .raw_x(raw_x_debug),.raw_y(raw_y_debug),.point_valid(point_valid),
+        .target_event_valid(target_event_valid),.target_id(target_id),.target_x(target_x),.target_y(target_y),
+        .point_x(point_x),.point_y(point_y),.lcd_point_valid(lcd_point_valid),
+        .lcd_ready(lcd_ready),.irq_sync(irq_sync),.pipeline_reset_n(pipeline_reset_n)
+    );
+
+    lcd_live_writer #(.STATIC_TEST_POINT(1'b1),.TARGET_CROSS(TARGET_TEST_MODE)) lcd_writer (
         .clk(proc_clk), .reset_n(pipeline_reset_n),
-        .point_valid(point_valid), .point_x(point_x), .point_y(point_y),
+        .test_complete(TARGET_TEST_MODE && target_done),
+        .point_valid(TARGET_TEST_MODE?target_draw_valid:lcd_point_valid),
+        .point_x(TARGET_TEST_MODE?target_x:point_x), .point_y(TARGET_TEST_MODE?target_y:point_y),
         .lcd_data(lcd_data), .lcd_cs_n(lcd_cs_n), .lcd_rs(lcd_rs),
         .lcd_wr_n(lcd_wr_n), .lcd_rd_n(lcd_rd_n), .lcd_rst_n(lcd_rst_n),
         .ready(lcd_ready)
@@ -159,7 +272,19 @@ module cyclone2_lcd_ml_hw (
     //   result accepted: LED2 + LED4 for 500 ms
     //   otherwise:       recognized digit
     always_comb begin
-        if (!press_sync)
+        if (!reset_n) begin
+            led=4'b1111;
+        end else if (TARGET_TEST_MODE) begin
+            // One-based target number while testing; all four LEDs on when done.
+            led = target_done ? 4'b0000 : ~(4'd1+{1'b0,target_id});
+        end else if (TOUCH_DEBUG_MODE) begin
+            // Raw-coordinate diagnostic, active-low LEDs. LED1..LED2 encode
+            // calibrated X coarse bin [8:7]; LED3..LED4 encode Y coarse bin
+            // [7:6]. The latched values change only when a touch is accepted.
+            // This separates unstable touch coordinates from LCD addressing.
+            led[1:0] = ~debug_point_x[8:7];
+            led[3:2] = ~debug_point_y[7:6];
+        end else if (!press_sync)
             led = 4'b0000;
         else if (joy_sync != 4'b1111)
             led = joy_sync;

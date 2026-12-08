@@ -1,8 +1,228 @@
 <sld_project_info>
   <project>
-    <hash md5_digest_80b="80f581c3fa58f9d50bec"/>
+    <hash md5_digest_80b="56f6c067835ad6c69915"/>
   </project>
   <file_info>
     <file device="EP2C5T144C8" path="cyclone2_lcd_ml_hw.sof" usercode="0xFFFFFFFF"/>
   </file_info>
+  <hub_info hub_ir_width="4" ir_width="4" node_addr_width="1" node_count="1"/>
+  <node_info>
+    <node hpath="touch_jtag_probe:debug_probe|altsource_probe:physical_jtag.transport" instance_id="0" mfg_id="110" node_id="9" sld_node_info="0x486E00" version="0">
+      <parameters>
+        <parameter name="lpm_type" type="string" value="altsource_probe"/>
+        <parameter name="lpm_hint" type="string" value="UNUSED"/>
+        <parameter name="sld_auto_instance_index" type="string" value="YES"/>
+        <parameter name="sld_instance_index" type="dec" value="0"/>
+        <parameter name="SLD_NODE_INFO" type="dec" value="4746752"/>
+        <parameter name="sld_ir_width" type="dec" value="4"/>
+        <parameter name="instance_id" type="string" value="TOUCHDBG"/>
+        <parameter name="probe_width" type="dec" value="160"/>
+        <parameter name="source_width" type="dec" value="16"/>
+        <parameter name="source_initial_value" type="string" value="0"/>
+        <parameter name="enable_metastability" type="string" value="NO"/>
+      </parameters>
+      <inputs>
+        <port name="probe[0]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[0]"/>
+        <port name="probe[1]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[1]"/>
+        <port name="probe[2]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[2]"/>
+        <port name="probe[3]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[3]"/>
+        <port name="probe[4]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[4]"/>
+        <port name="probe[5]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[5]"/>
+        <port name="probe[6]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[6]"/>
+        <port name="probe[7]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[7]"/>
+        <port name="probe[8]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[8]"/>
+        <port name="probe[9]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[9]"/>
+        <port name="probe[10]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[10]"/>
+        <port name="probe[11]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[11]"/>
+        <port name="probe[12]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[12]"/>
+        <port name="probe[13]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[13]"/>
+        <port name="probe[14]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[14]"/>
+        <port name="probe[15]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[15]"/>
+        <port name="probe[16]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[16]"/>
+        <port name="probe[17]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[17]"/>
+        <port name="probe[18]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[18]"/>
+        <port name="probe[19]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[19]"/>
+        <port name="probe[20]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[20]"/>
+        <port name="probe[21]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[21]"/>
+        <port name="probe[22]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[22]"/>
+        <port name="probe[23]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[23]"/>
+        <port name="probe[24]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[24]"/>
+        <port name="probe[25]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[25]"/>
+        <port name="probe[26]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[26]"/>
+        <port name="probe[27]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[27]"/>
+        <port name="probe[28]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[28]"/>
+        <port name="probe[29]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[29]"/>
+        <port name="probe[30]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[30]"/>
+        <port name="probe[31]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[31]"/>
+        <port name="probe[32]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[32]"/>
+        <port name="probe[33]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[33]"/>
+        <port name="probe[34]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[34]"/>
+        <port name="probe[35]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[35]"/>
+        <port name="probe[36]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[36]"/>
+        <port name="probe[37]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[37]"/>
+        <port name="probe[38]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[38]"/>
+        <port name="probe[39]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[39]"/>
+        <port name="probe[40]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[40]"/>
+        <port name="probe[41]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[41]"/>
+        <port name="probe[42]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[42]"/>
+        <port name="probe[43]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[43]"/>
+        <port name="probe[44]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[44]"/>
+        <port name="probe[45]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[45]"/>
+        <port name="probe[46]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[46]"/>
+        <port name="probe[47]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[47]"/>
+        <port name="probe[48]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[48]"/>
+        <port name="probe[49]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[49]"/>
+        <port name="probe[50]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[50]"/>
+        <port name="probe[51]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[51]"/>
+        <port name="probe[52]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[52]"/>
+        <port name="probe[53]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[53]"/>
+        <port name="probe[54]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[54]"/>
+        <port name="probe[55]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[55]"/>
+        <port name="probe[56]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[56]"/>
+        <port name="probe[57]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[57]"/>
+        <port name="probe[58]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[58]"/>
+        <port name="probe[59]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[59]"/>
+        <port name="probe[60]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[60]"/>
+        <port name="probe[61]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[61]"/>
+        <port name="probe[62]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[62]"/>
+        <port name="probe[63]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[63]"/>
+        <port name="probe[64]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[64]"/>
+        <port name="probe[65]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[65]"/>
+        <port name="probe[66]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[66]"/>
+        <port name="probe[67]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[67]"/>
+        <port name="probe[68]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[68]"/>
+        <port name="probe[69]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[69]"/>
+        <port name="probe[70]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[70]"/>
+        <port name="probe[71]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[71]"/>
+        <port name="probe[72]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[72]"/>
+        <port name="probe[73]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[73]"/>
+        <port name="probe[74]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[74]"/>
+        <port name="probe[75]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[75]"/>
+        <port name="probe[76]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[76]"/>
+        <port name="probe[77]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[77]"/>
+        <port name="probe[78]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[78]"/>
+        <port name="probe[79]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[79]"/>
+        <port name="probe[80]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[80]"/>
+        <port name="probe[81]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[81]"/>
+        <port name="probe[82]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[82]"/>
+        <port name="probe[83]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[83]"/>
+        <port name="probe[84]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[84]"/>
+        <port name="probe[85]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[85]"/>
+        <port name="probe[86]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[86]"/>
+        <port name="probe[87]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[87]"/>
+        <port name="probe[88]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[88]"/>
+        <port name="probe[89]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[89]"/>
+        <port name="probe[90]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[90]"/>
+        <port name="probe[91]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[91]"/>
+        <port name="probe[92]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[92]"/>
+        <port name="probe[93]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[93]"/>
+        <port name="probe[94]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[94]"/>
+        <port name="probe[95]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[95]"/>
+        <port name="probe[96]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[96]"/>
+        <port name="probe[97]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[97]"/>
+        <port name="probe[98]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[98]"/>
+        <port name="probe[99]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[99]"/>
+        <port name="probe[100]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[100]"/>
+        <port name="probe[101]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[101]"/>
+        <port name="probe[102]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[102]"/>
+        <port name="probe[103]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[103]"/>
+        <port name="probe[104]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[104]"/>
+        <port name="probe[105]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[105]"/>
+        <port name="probe[106]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[106]"/>
+        <port name="probe[107]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[107]"/>
+        <port name="probe[108]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[108]"/>
+        <port name="probe[109]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[109]"/>
+        <port name="probe[110]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[110]"/>
+        <port name="probe[111]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[111]"/>
+        <port name="probe[112]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[112]"/>
+        <port name="probe[113]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[113]"/>
+        <port name="probe[114]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[114]"/>
+        <port name="probe[115]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[115]"/>
+        <port name="probe[116]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[116]"/>
+        <port name="probe[117]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[117]"/>
+        <port name="probe[118]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[118]"/>
+        <port name="probe[119]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[119]"/>
+        <port name="probe[120]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[120]"/>
+        <port name="probe[121]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[121]"/>
+        <port name="probe[122]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[122]"/>
+        <port name="probe[123]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[123]"/>
+        <port name="probe[124]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[124]"/>
+        <port name="probe[125]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[125]"/>
+        <port name="probe[126]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[126]"/>
+        <port name="probe[127]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[127]"/>
+        <port name="probe[128]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[128]"/>
+        <port name="probe[129]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[129]"/>
+        <port name="probe[130]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[130]"/>
+        <port name="probe[131]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[131]"/>
+        <port name="probe[132]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[132]"/>
+        <port name="probe[133]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[133]"/>
+        <port name="probe[134]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[134]"/>
+        <port name="probe[135]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[135]"/>
+        <port name="probe[136]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[136]"/>
+        <port name="probe[137]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[137]"/>
+        <port name="probe[138]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[138]"/>
+        <port name="probe[139]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[139]"/>
+        <port name="probe[140]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[140]"/>
+        <port name="probe[141]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[141]"/>
+        <port name="probe[142]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[142]"/>
+        <port name="probe[143]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[143]"/>
+        <port name="probe[144]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[144]"/>
+        <port name="probe[145]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[145]"/>
+        <port name="probe[146]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[146]"/>
+        <port name="probe[147]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[147]"/>
+        <port name="probe[148]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[148]"/>
+        <port name="probe[149]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[149]"/>
+        <port name="probe[150]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[150]"/>
+        <port name="probe[151]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[151]"/>
+        <port name="probe[152]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[152]"/>
+        <port name="probe[153]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[153]"/>
+        <port name="probe[154]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[154]"/>
+        <port name="probe[155]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[155]"/>
+        <port name="probe[156]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[156]"/>
+        <port name="probe[157]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[157]"/>
+        <port name="probe[158]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[158]"/>
+        <port name="probe[159]" source="touch_jtag_probe:debug_probe|touch_event_capture:recorder|response[159]"/>
+        <port name="source_clk" source="touch_jtag_probe:debug_probe|clk"/>
+        <port name="jtag.bp.debug_probe_physical_jtag.transport_raw_tck" source="jtag.bp.debug_probe_physical_jtag.transport_raw_tck"/>
+        <port name="jtag.bp.debug_probe_physical_jtag.transport_tdi" source="jtag.bp.debug_probe_physical_jtag.transport_tdi"/>
+        <port name="jtag.bp.debug_probe_physical_jtag.transport_usr1" source="jtag.bp.debug_probe_physical_jtag.transport_usr1"/>
+        <port name="jtag.bp.debug_probe_physical_jtag.transport_jtag_state_cdr" source="jtag.bp.debug_probe_physical_jtag.transport_jtag_state_cdr"/>
+        <port name="jtag.bp.debug_probe_physical_jtag.transport_jtag_state_sdr" source="jtag.bp.debug_probe_physical_jtag.transport_jtag_state_sdr"/>
+        <port name="jtag.bp.debug_probe_physical_jtag.transport_jtag_state_e1dr" source="jtag.bp.debug_probe_physical_jtag.transport_jtag_state_e1dr"/>
+        <port name="jtag.bp.debug_probe_physical_jtag.transport_jtag_state_udr" source="jtag.bp.debug_probe_physical_jtag.transport_jtag_state_udr"/>
+        <port name="jtag.bp.debug_probe_physical_jtag.transport_jtag_state_cir" source="jtag.bp.debug_probe_physical_jtag.transport_jtag_state_cir"/>
+        <port name="jtag.bp.debug_probe_physical_jtag.transport_jtag_state_uir" source="jtag.bp.debug_probe_physical_jtag.transport_jtag_state_uir"/>
+        <port name="jtag.bp.debug_probe_physical_jtag.transport_jtag_state_tlr" source="jtag.bp.debug_probe_physical_jtag.transport_jtag_state_tlr"/>
+        <port name="jtag.bp.debug_probe_physical_jtag.transport_clrn" source="jtag.bp.debug_probe_physical_jtag.transport_clrn"/>
+        <port name="jtag.bp.debug_probe_physical_jtag.transport_ena" source="jtag.bp.debug_probe_physical_jtag.transport_ena"/>
+        <port name="jtag.bp.debug_probe_physical_jtag.transport_ir_in_0_" source="jtag.bp.debug_probe_physical_jtag.transport_ir_in_0_"/>
+        <port name="jtag.bp.debug_probe_physical_jtag.transport_ir_in_1_" source="jtag.bp.debug_probe_physical_jtag.transport_ir_in_1_"/>
+        <port name="jtag.bp.debug_probe_physical_jtag.transport_ir_in_2_" source="jtag.bp.debug_probe_physical_jtag.transport_ir_in_2_"/>
+        <port name="jtag.bp.debug_probe_physical_jtag.transport_ir_in_3_" source="jtag.bp.debug_probe_physical_jtag.transport_ir_in_3_"/>
+      </inputs>
+      <outputs>
+        <port name="source[0]"/>
+        <port name="source[1]"/>
+        <port name="source[2]"/>
+        <port name="source[3]"/>
+        <port name="source[4]"/>
+        <port name="source[5]"/>
+        <port name="source[6]"/>
+        <port name="source[7]"/>
+        <port name="source[8]"/>
+        <port name="source[9]"/>
+        <port name="source[10]"/>
+        <port name="source[11]"/>
+        <port name="source[12]"/>
+        <port name="source[13]"/>
+        <port name="source[14]"/>
+        <port name="source[15]"/>
+        <port name="jtag.bp.debug_probe_physical_jtag.transport_ir_out_0_"/>
+        <port name="jtag.bp.debug_probe_physical_jtag.transport_ir_out_1_"/>
+        <port name="jtag.bp.debug_probe_physical_jtag.transport_ir_out_2_"/>
+        <port name="jtag.bp.debug_probe_physical_jtag.transport_ir_out_3_"/>
+        <port name="jtag.bp.debug_probe_physical_jtag.transport_tdo"/>
+      </outputs>
+    </node>
+  </node_info>
 </sld_project_info>

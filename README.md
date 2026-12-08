@@ -13,9 +13,20 @@ passes synthesis.
 
 ## Current status
 
-The project is being implemented in small, independently synthesized stages.
-The coordinate adapter and the Nios-free raw XPT2046 SPI reader now compile.
-There are still no final board pin assignments and no hardware-download image.
+Latest diagnostic checkpoint: [JTAG capture implementation and release gates](docs/jtag-diagnostic-checkpoint-20261022.md).
+The recorder passes simulation and fits; it is unprogrammed because independent
+final review hit an account usage gate. Hardware capture is not yet verified.
+
+
+As of 2026-10-22, the direct board wrapper has pin assignments and historical
+diagnostic compile/program evidence, but repeated physical touches still have
+an unresolved moving-mark failure. Current recovery simulation passes eight
+positive suites plus one expected-failure timing control. See the current
+[recovery plan](docs/status-and-recovery-plan.md) and
+[verification checkpoint](docs/recovery-verification-20261022.md).
+The display is still a temporary full-frame redraw diagnostic, and live
+handwriting, integrated ML and PC collection are not hardware-verified.
+Older sections below describe earlier milestones and are historical.
 
 Read [SPEC.md](SPEC.md) first, then
 [docs/architecture.md](docs/architecture.md) and the staged
@@ -316,3 +327,18 @@ from the direct path and investigates a small RTL touch/frame-capture design.
 
 No fit or hardware-feasibility claim is valid until the new top level is
 synthesized against the actual EP2C5T144 device.
+
+## Touch repeat-sample fix (2026-10-19)
+
+The proven `D:/fpga/lcd_touch/software/lcd_touch` source uses XPT2046 commands
+`0xD0` / `0x90`, SPI mode 0, response shifted by three and limits `200..3900`.
+A stale counter/shift-register bug was discovered while adding four-pair
+averaging and repaired before that version was programmed. It is not established
+as the original cause of the reported movement on later physical touches.
+
+The current source includes four-pair averaging, a final PENIRQ settle check,
+625 kHz SPI for the delayed-MISO synchronization bound, and an LCD write-hold
+phase. Directed regressions pass; no new hardware program occurred during the
+2026-10-22 resumption. Coordinate LEDs are coarse and can change even when the
+LCD writer drops a point. Full-resolution physical captures and independent
+fixed-coordinate LCD tests are the next gates; see the recovery plan above.

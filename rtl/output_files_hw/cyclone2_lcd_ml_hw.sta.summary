@@ -7,7 +7,7 @@ Slack : 18.487
 TNS   : 0.000
 
 Type  : Slow Model Setup 'proc_clk'
-Slack : 171.328
+Slack : 168.132
 TNS   : 0.000
 
 Type  : Slow Model Hold 'clk50'
@@ -19,11 +19,11 @@ Slack : 0.499
 TNS   : 0.000
 
 Type  : Slow Model Recovery 'proc_clk'
-Slack : 193.739
+Slack : 190.141
 TNS   : 0.000
 
 Type  : Slow Model Removal 'proc_clk'
-Slack : 5.557
+Slack : 9.149
 TNS   : 0.000
 
 Type  : Slow Model Minimum Pulse Width 'clk50'
@@ -34,12 +34,16 @@ Type  : Slow Model Minimum Pulse Width 'proc_clk'
 Slack : 96.933
 TNS   : 0.000
 
+Type  : Slow Model Minimum Pulse Width 'altera_reserved_tck'
+Slack : 97.223
+TNS   : 0.000
+
 Type  : Fast Model Setup 'clk50'
 Slack : 19.497
 TNS   : 0.000
 
 Type  : Fast Model Setup 'proc_clk'
-Slack : 191.037
+Slack : 190.758
 TNS   : 0.000
 
 Type  : Fast Model Hold 'clk50'
@@ -51,15 +55,19 @@ Slack : 0.215
 TNS   : 0.000
 
 Type  : Fast Model Recovery 'proc_clk'
-Slack : 197.448
+Slack : 196.293
 TNS   : 0.000
 
 Type  : Fast Model Removal 'proc_clk'
-Slack : 2.294
+Slack : 3.445
 TNS   : 0.000
 
 Type  : Fast Model Minimum Pulse Width 'clk50'
 Slack : 9.000
+TNS   : 0.000
+
+Type  : Fast Model Minimum Pulse Width 'altera_reserved_tck'
+Slack : 97.778
 TNS   : 0.000
 
 Type  : Fast Model Minimum Pulse Width 'proc_clk'

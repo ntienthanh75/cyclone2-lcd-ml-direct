@@ -8,6 +8,8 @@ set_global_assignment -name SYSTEMVERILOG_FILE xpt2046_reader.sv
 set_global_assignment -name SYSTEMVERILOG_FILE xpt2046_calibrator.sv
 set_global_assignment -name SYSTEMVERILOG_FILE touch_frame_adapter.sv
 set_global_assignment -name SYSTEMVERILOG_FILE lcd_live_writer.sv
+set_global_assignment -name SYSTEMVERILOG_FILE touch_event_capture.sv
+set_global_assignment -name SYSTEMVERILOG_FILE touch_jtag_probe.sv
 set_global_assignment -name SYSTEMVERILOG_FILE experiments/ml_inference_scanpipe.sv
 set_global_assignment -name SDC_FILE cyclone2_lcd_ml_hw.sdc
 set_global_assignment -name MIF_FILE ../artifacts/weights_l1.mif
@@ -66,3 +68,5 @@ set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to joystick_3_n
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to joystick_4_n
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to joystick_press_n
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to touch_irq_n
+
+set_global_assignment -name SYSTEMVERILOG_FILE touch_target_test.sv

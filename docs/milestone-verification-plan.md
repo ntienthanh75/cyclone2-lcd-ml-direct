@@ -1,5 +1,15 @@
 # Milestone Verification Plan
 
+Current recovery checkpoint (2026-10-22): section 9A of the
+[recovery plan](status-and-recovery-plan.md) has passing directed simulation
+(eight positive suites plus one expected-failure control). See
+[the checkpoint](recovery-verification-20261022.md) for commands, hashes and
+limits. Hardware wrapper pins and diagnostic programming were added after the
+historical milestone entries below. Repeated physical touch is still failing;
+full-resolution capture, fixed-mark physical tests and new independent review
+remain open. No hardware or integrated-ML acceptance gate is closed by this
+simulation checkpoint.
+
 This file is the verification checklist for the direct LCD-to-ML project.
 Each milestone must satisfy its requirements and produce evidence before the
 next milestone starts. A successful Quartus compilation alone is not a

@@ -1,63 +1,90 @@
 `timescale 1ns/1ps
-
+// Reader -> full-resolution calibration -> persistent 14x14 frame integration.
 module touch_capture_top_tb;
-    reg clk = 1'b0;
-    reg reset_n = 1'b0;
-    reg clear_frame = 1'b0;
-    reg start_stream = 1'b0;
-    reg touch_irq_n = 1'b1;
-    reg touch_miso = 1'b0;
-    wire touch_cs_n, touch_sclk, touch_mosi;
-    wire stream_busy, input_frame_valid, input_frame_last, stream_done;
-    wire sample_valid_debug;
+    reg clk=0,reset_n=0,clear_frame=0,start_stream=0,touch_irq_n=1,touch_miso=0;
+    wire touch_cs_n,touch_sclk,touch_mosi,stream_busy,input_frame_valid,input_frame_last,stream_done;
+    wire sample_valid_debug,point_valid_debug;
+    wire conversion_valid_debug,reader_busy_debug;
+    wire [11:0] conversion_adc_debug;
+    wire [2:0] conversion_ordinal_debug;
+    integer conversion_events=0;
     wire [7:0] input_pixel_index;
     wire [3:0] input_pixel;
-    wire [11:0] raw_x_debug, raw_y_debug;
-    localparam [15:0] X_RESPONSE = 16'h9230;
-    localparam [15:0] Y_RESPONSE = 16'h2A68;
-    integer transaction = 0, rising_edges = 0, pixel_count = 0, failures = 0;
-    reg [15:0] response_word = 16'd0;
-    always #10 clk = ~clk;
-
-    touch_capture_top #(.CLOCK_DIV(2)) dut (
-        .clk(clk), .reset_n(reset_n), .clear_frame(clear_frame),
-        .start_stream(start_stream), .touch_irq_n(touch_irq_n),
-        .touch_miso(touch_miso), .touch_cs_n(touch_cs_n),
-        .touch_sclk(touch_sclk), .touch_mosi(touch_mosi),
-        .stream_busy(stream_busy), .input_frame_valid(input_frame_valid),
-        .input_pixel_index(input_pixel_index), .input_pixel(input_pixel),
-        .input_frame_last(input_frame_last), .stream_done(stream_done),
-        .sample_valid_debug(sample_valid_debug), .raw_x_debug(raw_x_debug),
-        .raw_y_debug(raw_y_debug));
-
-    always @(negedge touch_cs_n) begin
-        transaction = transaction + 1;
-        rising_edges = 0;
-        if (transaction == 1) response_word = X_RESPONSE;
-        else if (transaction == 2) response_word = Y_RESPONSE;
+    wire [11:0] raw_x_debug,raw_y_debug;
+    wire [8:0] point_x_debug,point_y_debug;
+    reg passed=0;
+    reg [11:0] target_x=0,target_y=0;
+    reg [15:0] response=0;
+    reg [195:0] expected_frame=0;
+    integer press_tx=0,rises=0,pixels=0,samples=0,before_samples;
+    always #100 clk=~clk;
+    touch_capture_top #(.CLOCK_DIV(4)) dut (.*);
+    always @(negedge touch_cs_n) if(reset_n) begin
+        response={1'b0,((press_tx%2)==0 ? target_x : target_y),3'b000};
+        press_tx=press_tx+1;rises=0;
     end
-    always @(posedge touch_sclk) rising_edges = rising_edges + 1;
-    always @(negedge touch_sclk) begin
-        if ((rising_edges >= 8) && (rising_edges < 24))
-            touch_miso = response_word[15-(rising_edges-8)];
-        else touch_miso = 1'b0;
+    always @(posedge touch_sclk) if(reset_n && !touch_cs_n) rises=rises+1;
+    always @(negedge touch_sclk) if(reset_n) begin
+        if(rises>=8 && rises<24) touch_miso=response[23-rises];
+        else touch_miso=0;
     end
-    always @(posedge clk) if (input_frame_valid) begin
-        pixel_count = pixel_count + 1;
-        if (input_pixel_index !== pixel_count-1) failures = failures + 1;
-        if (input_frame_last && (pixel_count != 196)) failures = failures + 1;
+    always @(posedge clk) begin
+        #1;
+        if(!reset_n) conversion_events=0;
+        if(reset_n && conversion_valid_debug) begin
+            if(conversion_ordinal_debug !== (press_tx-1)%8 ||
+               conversion_adc_debug !== ((press_tx%2)?target_x:target_y) || !reader_busy_debug)
+                $fatal(1,"Capture conversion debug forwarding mismatch");
+            conversion_events=conversion_events+1;
+        end
+        if(sample_valid_debug) samples=samples+1;
+        if(input_frame_valid) begin
+            if(input_pixel_index !== pixels || input_pixel !== (expected_frame[pixels]?4'hf:4'h0))
+                $fatal(1,"Capture frame index=%0d expected=%0d pixel=%h",input_pixel_index,pixels,input_pixel);
+            if(input_frame_last !== (pixels==195)) $fatal(1,"Frame last misaligned");
+            pixels=pixels+1;
+        end
     end
-
+    task automatic press(input integer rx,input integer ry,input integer x,input integer y,input integer frame_cell);
+        begin
+            @(negedge clk);press_tx=0;target_x=rx;target_y=ry;touch_irq_n=0;
+            wait(sample_valid_debug);#2;
+            if(raw_x_debug !== rx || raw_y_debug !== ry || press_tx != 8) $fatal(1,"Capture raw average/transaction mismatch");
+            wait(point_valid_debug);#2;
+            if(point_x_debug !== x || point_y_debug !== y) $fatal(1,"Full-resolution coordinate mismatch");
+            expected_frame[frame_cell]=1;
+            repeat(4) @(negedge clk);touch_irq_n=1;
+            repeat(10) @(negedge clk);
+        end
+    endtask
+    task automatic stream;
+        begin
+            @(negedge clk);pixels=0;start_stream=1;
+            @(negedge clk);start_stream=0;
+            wait(stream_done);#2;
+            if(pixels!=196 || stream_busy) $fatal(1,"Capture stream length/busy mismatch");
+            repeat(3) @(negedge clk);
+        end
+    endtask
     initial begin
-        #50; reset_n = 1'b1; #50; touch_irq_n = 1'b0;
-        wait (sample_valid_debug); #1;
-        if (raw_x_debug !== 12'h246 || raw_y_debug !== 12'h54D) failures = failures + 1;
-        touch_irq_n = 1'b1; #50; start_stream = 1'b1; #20; start_stream = 1'b0;
-        wait (stream_done); @(posedge clk); #1;
-        if (pixel_count != 196) failures = failures + 1;
-        if (failures == 0) $display("PASS: reader/calibrator/frame adapter integration; 196 pixels");
-        else $display("FAIL: %0d integration errors", failures);
-        #20; $finish;
+        repeat(3) @(negedge clk);reset_n=1;
+        press(200,200,0,0,0);
+        press(2050,2050,159,119,90);
+        press(3900,3900,319,239,195);
+        // Cancelled press must not add a new ML-frame cell.
+        before_samples=samples;
+        @(negedge clk);press_tx=0;target_x=1100;target_y=2800;touch_irq_n=0;
+        repeat(12) @(posedge touch_sclk);
+        @(negedge clk);touch_irq_n=1;
+        repeat(1800) @(negedge clk);
+        if(samples!=before_samples) $fatal(1,"Cancelled press leaked into capture pipeline");
+        if(conversion_events!=32) $fatal(1,"Expected eight conversions for three presses plus cancelled batch");
+        stream;
+        @(negedge clk);clear_frame=1;
+        @(negedge clk);clear_frame=0;expected_frame=0;
+        stream;
+        $display("PASS: capture three presses, full-resolution coordinates, 196 ordered pixels, cancelled press isolation, clear");
+        passed=1;$finish;
     end
-    initial begin #500000; $display("FAIL: integration timeout"); $finish; end
+    initial begin #3000000;$fatal(1,"Capture watchdog");end
 endmodule

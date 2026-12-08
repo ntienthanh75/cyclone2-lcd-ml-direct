@@ -1,7 +1,11 @@
 // Integrated raw-touch capture boundary for milestone 4 preparation.
 // Board pin assignments remain deliberately outside this module.
 module touch_capture_top #(
-    parameter integer CLOCK_DIV = 25
+    parameter integer CLOCK_DIV = 25,
+    parameter integer RELEASE_CONFIRM_CYCLES = 1,
+    parameter integer PANEL_CALIBRATION = 0,
+    parameter integer DIAGNOSTIC_BATCHES = 1,
+    parameter integer DIAGNOSTIC_INTERVAL_CYCLES = 1
 ) (
     input  logic       clk,
     input  logic       reset_n,
@@ -18,6 +22,10 @@ module touch_capture_top #(
     output logic [3:0] input_pixel,
     output logic       input_frame_last,
     output logic       stream_done,
+    output logic       conversion_valid_debug,
+    output logic [11:0] conversion_adc_debug,
+    output logic [2:0] conversion_ordinal_debug,
+    output logic       reader_busy_debug,
     output logic       sample_valid_debug,
     output logic [11:0] raw_x_debug,
     output logic [11:0] raw_y_debug,
@@ -31,15 +39,19 @@ module touch_capture_top #(
     logic point_valid;
     logic [8:0] point_x, point_y;
 
-    xpt2046_reader #(.CLOCK_DIV(CLOCK_DIV)) reader (
+    xpt2046_reader #(.CLOCK_DIV(CLOCK_DIV), .RELEASE_CONFIRM_CYCLES(RELEASE_CONFIRM_CYCLES),
+        .DIAGNOSTIC_BATCHES(DIAGNOSTIC_BATCHES),
+        .DIAGNOSTIC_INTERVAL_CYCLES(DIAGNOSTIC_INTERVAL_CYCLES)) reader (
         .clk(clk), .reset_n(reset_n), .touch_irq_n(touch_irq_n),
         .touch_miso(touch_miso), .touch_cs_n(touch_cs_n),
         .touch_sclk(touch_sclk), .touch_mosi(touch_mosi),
         .busy(reader_busy), .sample_valid(sample_valid),
-        .raw_x(raw_x), .raw_y(raw_y)
+        .raw_x(raw_x), .raw_y(raw_y),
+        .conversion_valid(conversion_valid_debug), .conversion_adc(conversion_adc_debug),
+        .conversion_ordinal(conversion_ordinal_debug)
     );
 
-    xpt2046_calibrator calibrator (
+    xpt2046_calibrator #(.PANEL_CALIBRATION(PANEL_CALIBRATION)) calibrator (
         .clk(clk), .reset_n(reset_n), .sample_valid(sample_valid),
         .raw_x(raw_x), .raw_y(raw_y), .point_valid(point_valid),
         .point_x(point_x), .point_y(point_y)
@@ -54,6 +66,7 @@ module touch_capture_top #(
         .input_frame_last(input_frame_last), .stream_done(stream_done)
     );
 
+    assign reader_busy_debug = reader_busy;
     assign sample_valid_debug = sample_valid;
     assign raw_x_debug = raw_x;
     assign raw_y_debug = raw_y;

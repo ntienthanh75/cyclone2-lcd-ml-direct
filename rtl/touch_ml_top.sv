@@ -44,7 +44,7 @@ module touch_ml_top #(
         .raw_y_debug(raw_y_debug)
     );
 
-    ml_inference #(
+    ml_inference_boundary #(
         .CONFIDENCE_THRESHOLD(CONFIDENCE_THRESHOLD),
         .MARGIN_THRESHOLD(MARGIN_THRESHOLD)
     ) ml_path (

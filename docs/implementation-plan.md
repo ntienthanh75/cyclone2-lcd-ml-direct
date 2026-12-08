@@ -1,5 +1,11 @@
 # LCD Touch → FPGA ML Implementation Plan
 
+Current status (2026-10-22): the later hardware wrapper has explicit pin
+assignments and historical diagnostic programming evidence. Earlier pin/fit
+checklists below describe their original milestone. Physical touch/LCD behavior
+remains unresolved; use [the recovery plan](status-and-recovery-plan.md) and
+[the current evidence](recovery-verification-20261022.md) for resumption.
+
 This document consolidates the former `lcd_touch_ml` integration checklist
 into the direct LCD-to-ML project. The project has one authoritative plan and
 one reusable classifier boundary.
@@ -388,3 +394,23 @@ images.
 - [ ] Measure accuracy separately from MNIST accuracy.
 - [ ] Calibrate rejection thresholds on real LCD drawings.
 - [ ] Report a confusion matrix and rejection rate.
+
+## G. Reference-project alignment and repeat-touch fix
+
+- [x] Compare the direct reader with the known-good `lcd_touch` Nios source.
+- [x] Preserve the proven XPT2046 commands (`0xD0`, `0x90`), SPI mode 0,
+  `response >> 3`, and calibration limits `200..3900`.
+- [x] Fix stale `bit_index`/`rx_shift` state found while adding repeated X/Y
+  conversions; this is not a proven original hardware root cause.
+- [x] Add four-pair averaging and a final settled PENIRQ check; continuous
+  contact throughout the batch is not established.
+- [x] Pass the updated eight-transaction self-checking reader simulation.
+- [x] Compile and program the direct board image.
+- [ ] Confirm three repeated fixed-location touches on hardware.
+
+The direct design reuses the proven LCD/touch protocol and calibration rules,
+but keeps Nios out of the runtime path. The 2026-10-22 recovery regression
+passes eight positive suites and one expected-failure timing control; see
+[the checkpoint](recovery-verification-20261022.md). Full-resolution hardware
+capture and independent fixed-coordinate LCD marks are still required to
+distinguish coordinate instability from the LCD address/write path.
