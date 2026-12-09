@@ -1,4 +1,4 @@
 time_ps,raw_x,raw_y,calibrated_x,calibrated_y,point_valid,lcd_point_valid,writer_ready
 321190000,2050,3150,159,190,1,1,0
 103268190000,3900,200,319,0,1,1,1
-203995390000,200,3900,0,239,1,1,1
+203861390000,200,3900,0,239,1,1,1

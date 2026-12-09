@@ -11,8 +11,11 @@ module cyclone2_lcd_ml_hw #(
     parameter integer HOLD_COMPARISON_MODE = 0,
     parameter integer TARGET_TEST_MODE = 0,
     parameter integer PANEL_CALIBRATION = 1,
-    parameter integer DIAGNOSTIC_BATCHES = HOLD_COMPARISON_MODE?3:1,
-    parameter integer DIAGNOSTIC_INTERVAL_CYCLES = 1000000, // 200ms at5MHz
+    // Production: while the pen is down, keep re-sampling back-to-back so a
+    // drag produces a continuous stream of points (65535 batches per press is
+    // effectively unbounded). Hold-comparison mode keeps 3 spaced batches.
+    parameter integer DIAGNOSTIC_BATCHES = HOLD_COMPARISON_MODE?3:65535,
+    parameter integer DIAGNOSTIC_INTERVAL_CYCLES = HOLD_COMPARISON_MODE?1000000:1, // 200ms at5MHz in hold mode
     parameter integer TOUCH_DEBUG_MODE = 0, // production default; tb overrides for debug-LED checks
     parameter integer FX2_ENABLE = 0, // optional faster FX2 slave-FIFO link on H2 (off by default; PC link is the JTAG stream below)
     parameter integer PC_STREAM_ENABLE = 1, // 1: JTAG source-probe stream to PC over USB-Blaster (no Nios, no FX2)
