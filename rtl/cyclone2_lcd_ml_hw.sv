@@ -144,7 +144,7 @@ module cyclone2_lcd_ml_hw #(
     // The diagnostic LCD redraw is a full frame. Accept only the first calibrated
     // point of a press; otherwise a noisy IRQ/repeated sample can replace the
     // line with a later coordinate while the same finger is still down.
-    assign lcd_point_valid = !TARGET_TEST_MODE && point_valid && lcd_touch_armed;
+    assign lcd_point_valid = !TARGET_TEST_MODE && point_valid;
     logic [2:0] target_id;
     logic [8:0] target_x,target_y;
     logic target_draw_valid,target_active,target_done;

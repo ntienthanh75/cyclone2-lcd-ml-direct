@@ -319,18 +319,29 @@ module lcd_live_writer #(
                     static_pending <= 1'b0;
                     state <= S_DRAW_X;
                 end else if (point_valid) begin
-                    completion_frame<=0;completion_shown<=0;
-                    // Translate logical coordinates to the actual GRAM
-                    // traversal, including the initial hardware row 319.
-                    touch_mark_index <= logical_to_stream(point_x, point_y);
-                    target_center_x <= (point_x>9'd319)?9'd319:point_x;
-                    target_center_y <= (point_y>9'd239)?9'd239:point_y;
-                    stream_logical_x <= 0; stream_logical_y <= 0;
-                    touch_mark_valid <= 1'b1;
-                    clear_index <= 17'd0;
-                    clear_x <= 10'd0;
-                    clear_y <= 9'd319;
-                    state <= S_CLEAR_X;
+                    if (STATIC_TEST_POINT || TARGET_CROSS) begin
+                        completion_frame<=0;completion_shown<=0;
+                        // Translate logical coordinates to the actual GRAM
+                        // traversal, including the initial hardware row 319.
+                        touch_mark_index <= logical_to_stream(point_x, point_y);
+                        target_center_x <= (point_x>9'd319)?9'd319:point_x;
+                        target_center_y <= (point_y>9'd239)?9'd239:point_y;
+                        stream_logical_x <= 0; stream_logical_y <= 0;
+                        touch_mark_valid <= 1'b1;
+                        clear_index <= 17'd0;
+                        clear_x <= 10'd0;
+                        clear_y <= 9'd319;
+                        state <= S_CLEAR_X;
+                    end else begin
+                        // Live stroke mode: draw a 5x5 mark at the point without
+                        // clearing the frame, so a drag leaves a visible stroke.
+                        completion_frame<=0;completion_shown<=0;
+                        touch_mark_valid <= 1'b0;
+                        draw_x <= (point_y > 235) ? 235 : point_y;
+                        draw_y <= (point_x > 315) ? 0 : (315 - point_x);
+                        draw_dx <= 0; draw_dy <= 0;
+                        state <= S_DRAW_X;
+                    end
                 end
                 S_DRAW_X: begin delay_count <= 0; state <= S_DRAW_X_CMD_PULSE; end
                 S_DRAW_X_CMD_PULSE: if (delay_count == WRITE_HOLD_CYCLES-1) begin
