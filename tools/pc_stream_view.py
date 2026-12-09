@@ -92,7 +92,7 @@ def main() -> int:
     seen = set()
     while True:
         try:
-            words = capture_once(120, tmp)
+            words = capture_once(132, tmp)
         except RuntimeError as e:
             print("capture error:", e)
             return 1

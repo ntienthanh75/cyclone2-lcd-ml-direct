@@ -6,7 +6,7 @@ Reads packet words from the STRM in-system source/probe via quartus_stp
 prints the 14x14 frame and the ML result, optionally saves PNG/CSV.
 
 CLI:
-  --words N     max words to read (default 120 = one result + one mirror)
+  --words N     max words to read (default 132 = mirror 108 + result 12 + margin)
   --out FILE    raw word CSV path (default artifacts/pc-stream-<ts>.csv)
   --show-frame  print the 14x14 mirror as hex nibbles
   --png FILE    save the mirror frame as a PNG image
@@ -30,7 +30,7 @@ from fx2_pc_link import (  # noqa: E402
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--words", type=int, default=120)
+    ap.add_argument("--words", type=int, default=132)
     ap.add_argument("--out", default="")
     ap.add_argument("--show-frame", action="store_true")
     ap.add_argument("--png", default="")
