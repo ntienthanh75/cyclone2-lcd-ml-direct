@@ -71,6 +71,7 @@ set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to touch_irq_n
 
 set_global_assignment -name SYSTEMVERILOG_FILE touch_target_test.sv
 set_global_assignment -name SYSTEMVERILOG_FILE fx2_pc_link.sv
+set_global_assignment -name SYSTEMVERILOG_FILE pc_stream_link.sv
 # FX2 slave FIFO on header H2 (H1 is shared with the LCD module)
 set_location_assignment PIN_58 -to fx2_fifodata[0]
 set_location_assignment PIN_57 -to fx2_fifodata[1]

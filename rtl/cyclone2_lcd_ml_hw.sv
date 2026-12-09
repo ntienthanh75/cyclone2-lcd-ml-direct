@@ -14,7 +14,8 @@ module cyclone2_lcd_ml_hw #(
     parameter integer DIAGNOSTIC_BATCHES = HOLD_COMPARISON_MODE?3:1,
     parameter integer DIAGNOSTIC_INTERVAL_CYCLES = 1000000, // 200ms at5MHz
     parameter integer TOUCH_DEBUG_MODE = 0, // production default; tb overrides for debug-LED checks
-    parameter integer FX2_ENABLE = 1, // 1: CY7C68013A slave-FIFO PC link on header H2 pins
+    parameter integer FX2_ENABLE = 0, // optional faster FX2 slave-FIFO link on H2 (off by default; PC link is the JTAG stream below)
+    parameter integer PC_STREAM_ENABLE = 1, // 1: JTAG source-probe stream to PC over USB-Blaster (no Nios, no FX2)
     // JTAG touch recorder (~900 LC): off in the production image so the FX2 link
     // fits the EP2C5 budget; enable only for debug builds without FX2.
     parameter integer JTAG_PROBE_ENABLE = 0
@@ -312,6 +313,28 @@ module cyclone2_lcd_ml_hw #(
         assign fx2_cmd_finish = 1'b0; assign fx2_cmd_clear = 1'b0;
     end
     endgenerate
+
+    // JTAG (USB-Blaster) PC stream: frame mirror + result packets as 16-bit
+    // words on a 32-bit in-system source probe, host-acked via the 16-bit
+    // source port. No Nios, no FX2, no extra pins (JTAG uses dedicated pins).
+    generate if (PC_STREAM_ENABLE) begin : pc_stream
+        logic [31:0] strm_probe;
+        logic [15:0] strm_ack;
+        altsource_probe #(.probe_width(32), .source_width(16),
+            .instance_id("STRM"), .source_initial_value("0"),
+            .sld_auto_instance_index("YES"), .enable_metastability("NO")) strm_transport (
+            .probe(strm_probe), .source(strm_ack), .source_clk(proc_clk), .source_ena(1'b1));
+        pc_stream_link stream_link (
+            .clk(proc_clk), .reset_n(pipeline_reset_n),
+            .stream_start(start_stream), .stream_done(stream_done),
+            .input_frame_valid(input_frame_valid),
+            .input_pixel_index(input_pixel_index), .input_pixel(input_pixel),
+            .result_valid(result_valid), .result_accepted(result_accepted),
+            .result_digit(result_digit), .result_confidence(result_confidence),
+            .result_margin(result_margin), .result_cycles(result_cycles),
+            .probe_word(strm_probe), .ack_src(strm_ack)
+        );
+    end endgenerate
 
     // LED status protocol, all active-low:
     //   pressed channel: matching LED

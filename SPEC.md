@@ -18,10 +18,10 @@ transaction.
 | FPGA | EP2C5T144C8, Cyclone II |
 | LCD | 320×240 attached LCD module |
 | Touch controller | XPT2046 resistive touch, SPI and active-low IRQ |
-| FPGA configuration | USB-Blaster/JTAG `.sof` |
-| PC runtime link | CY7C68013A FX2 WinUSB, if pin budget permits |
+| FPGA configuration | USB-Blaster/JTAG `.sof` (volatile; re-program after each power cycle) |
+| PC runtime link | **JTAG-UART over the same USB-Blaster cable** (plain Altera JTAG-UART IP core, no Nios CPU). The CY7C68013A FX2 WinUSB slave-FIFO link is an *optional* faster alternative, not required. USB-Blaster is NOT forbidden for the PC link — it is the designated PC link. |
 | HDL | SystemVerilog as the principal language |
-| CPU | No Nios dependency in the direct path |
+| CPU | No Nios dependency in the direct path (a bare JTAG-UART debug core without any CPU is allowed) |
 
 ## 3. User-visible behavior
 
@@ -58,7 +58,7 @@ TP_IRQ ------->| coordinate_mapper             |
                 +-------------+   +------+------+ 
                                         |
                                         v
-                                  FX2/PC stream
+                                  JTAG-UART/PC stream (USB-Blaster)
 
                        14x14 frame
                               |
@@ -73,7 +73,7 @@ TP_IRQ ------->| coordinate_mapper             |
                        +------+------+ 
                               |
                               v
-                       result/status -> FX2 -> PC
+                       result/status -> JTAG-UART -> PC (USB-Blaster)
 ```
 
 The exact display storage method is an implementation decision. A full
@@ -118,24 +118,21 @@ testing.
 
 ## 7. FPGA-to-PC protocol
 
-The preferred protocol reuses the validated FX2 framing where possible:
+Transport is a **byte stream over JTAG-UART (USB-Blaster)**. The 16-bit packet
+framing validated on the FX2 link is reused unchanged, carried as
+little-endian byte pairs on the UART stream:
 
-### PC/FX2 input
+### PC input (UART RX, optional — finish/clear can also come from the joystick)
 
-- frame marker `0xA5A5`
-- 196 packed 4-bit pixels in 98 16-bit words
-- session/transaction ID in reserved bits
-- explicit finish/frame length metadata
+- command marker `0xA5A5`, cmd word (`0x0001` finish, `0x0002` clear), session
+- 3 words = 6 bytes
 
-### FPGA/FX2 output
+### FPGA output (UART TX)
 
-- result marker `0xC33C`
-- predicted digit 0–9
-- accepted flag
-- confidence
-- margin
-- FPGA cycle count
-- session/transaction ID
+- frame mirror: `0x5AA5`, session, `0x0000`, 98 packed 4-bit pixel words,
+  `0xA55A`, 6 pad words (`0x0000`) — 108 words = 216 bytes
+- result: `0xC33C`, session, `0x0000`, {accepted,3'b0,digit}, confidence,
+  margin, cycles_lo, cycles_hi, `0x3CC3`, 3 pad words — 12 words = 24 bytes
 
 Option 2 additionally needs a frame-mirror message. The mirror must be
 associated with the same session ID as the result. The PC must reject a result
@@ -147,7 +144,8 @@ whose ID does not match the frame being collected.
 - Use clock enables for the ML schedule rather than creating uncontrolled
   derived clocks.
 - Synchronize XPT2046 `TP_IRQ` before using it in synchronous logic.
-- Synchronize FX2 asynchronous flags before they enter control logic.
+- Synchronize FX2 asynchronous flags before they enter control logic (only if
+  the optional FX2 link is enabled).
 - Define one active-low board reset and local reset release sequencing.
 - Hold the capture buffer in reset/clear state until LCD and FX2 interfaces are
   idle.
@@ -184,7 +182,7 @@ reduced or the FPGA device must be changed before adding more features.
 3. Unit test for 14×14 frame generation against golden PC frames.
 4. Unit test for finish/clear/session state transitions.
 5. ML adapter test using the existing golden vectors.
-6. FX2 protocol test with known frames and matching session IDs.
+6. JTAG-UART protocol test with known frames and matching session IDs (FX2 framing reused over the UART byte stream).
 7. Quartus synthesis and timing report stored under `synthesis/`.
 8. Hardware test: draw a known digit, capture PC mirror, and compare the
    FPGA result against the PC reference model.
@@ -195,5 +193,6 @@ reduced or the FPGA device must be changed before adding more features.
 - No Nios CPU.
 - No full handwritten-digit training inside the FPGA.
 - No full 320×240 framebuffer unless resource analysis proves it fits.
-- No LCD/ML/FX2 pin assignment copied without checking the combined top-level.
+- No LCD/ML pin assignment copied without checking the combined top-level.
+- The PC runtime link is JTAG-UART over USB-Blaster; FX2 is optional, never required.
 - No claim that Option 2 fits before Quartus synthesis succeeds.

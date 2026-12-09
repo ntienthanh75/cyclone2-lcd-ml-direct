@@ -1,0 +1,185 @@
+// PC stream link over JTAG (USB-Blaster), no Nios, no FX2.
+// Transport: altsource_probe instance "STRM" (probe_width=32, source_width=16).
+//   FPGA->PC: probe_word = {seq[15:0], packet_word[15:0]}; seq increments per word.
+//   PC->FPGA ack: host writes the consumed seq onto the 16-bit source port;
+//   the FPGA only advances to the next word after ack == seq (no overrun).
+//
+// Packet framing is identical to the FX2 link (rtl/fx2_pc_link.sv), carried as
+// 16-bit words on the probe:
+//   mirror: 0x5AA5, session, 0x0000, 98 pixel words, 0xA55A, 6x 0x0000 pad
+//           -> 108 words
+//   result: 0xC33C, session, 0x0000, {accepted,3'b0,digit}, confidence, margin,
+//           cycles_lo, cycles_hi, 0x3CC3, 3x 0x0000 pad -> 12 words
+//   (host->FPGA commands via the source port are not needed; finish/clear come
+//    from the joystick)
+module pc_stream_link (
+    input  logic        clk,
+    input  logic        reset_n,
+    // pipeline taps (same as the FX2 link)
+    input  logic        stream_start,
+    input  logic        stream_done,
+    input  logic        input_frame_valid,
+    input  logic [7:0]  input_pixel_index,
+    input  logic [3:0]  input_pixel,
+    input  logic        result_valid,
+    input  logic        result_accepted,
+    input  logic [3:0]  result_digit,
+    input  logic [7:0]  result_confidence,
+    input  logic [15:0] result_margin,
+    input  logic [31:0] result_cycles,
+    // JTAG probe/source ports
+    output logic [31:0] probe_word,   // {seq, word}
+    input  logic [15:0] ack_src         // host-written seq echo
+);
+    // 2-FF sync for the host-written ack (JTAG clock domain -> proc_clk)
+    logic [15:0] ack_s, ack_ss;
+    always_ff @(posedge clk or negedge reset_n) begin
+        if (!reset_n) begin ack_s <= 16'd0; ack_ss <= 16'd0; end
+        else begin ack_s <= ack_src; ack_ss <= ack_s; end
+    end
+
+    // frame capture RAM (196 x 4 bits) and session bookkeeping
+    logic [3:0] frame_ram [0:195];
+    always_ff @(posedge clk) begin
+        if (input_frame_valid)
+            frame_ram[input_pixel_index] <= input_pixel;
+    end
+
+    logic [15:0] session_q, frame_session;
+    logic        frame_active;
+    logic        res_done_p, mirror_done_p;
+    always_ff @(posedge clk or negedge reset_n) begin
+        if (!reset_n) begin
+            session_q <= 16'd0; frame_session <= 16'd0; frame_active <= 1'b0;
+        end else if (mirror_done_p) begin
+            frame_active <= 1'b0;
+        end else if (stream_start && !frame_active) begin
+            session_q <= session_q + 16'd1;
+            frame_session <= session_q + 16'd1;
+            frame_active <= 1'b1;
+        end
+    end
+
+    logic mirror_pending, frame_done;
+    always_ff @(posedge clk or negedge reset_n) begin
+        if (!reset_n) begin
+            mirror_pending <= 1'b0; frame_done <= 1'b0;
+        end else if (mirror_done_p) begin
+            mirror_pending <= 1'b0; frame_done <= 1'b0;
+        end else if (stream_start && !frame_active) begin
+            mirror_pending <= 1'b1;
+        end else if (stream_done) begin
+            frame_done <= 1'b1;
+        end
+    end
+
+    logic        res_latch;
+    logic [15:0] res_session;
+    logic [3:0]  res_digit;
+    logic        res_accepted;
+    logic [7:0]  res_confidence;
+    logic [15:0] res_margin;
+    logic [31:0] res_cycles;
+    always_ff @(posedge clk or negedge reset_n) begin
+        if (!reset_n) begin
+            res_latch <= 1'b0; res_session <= 16'd0; res_digit <= 4'd0;
+            res_accepted <= 1'b0; res_confidence <= 8'd0; res_margin <= 16'd0;
+            res_cycles <= 32'd0;
+        end else if (result_valid) begin
+            res_latch <= 1'b1;
+            res_session <= frame_session;
+            res_digit <= result_digit;
+            res_accepted <= result_accepted;
+            res_confidence <= result_confidence;
+            res_margin <= result_margin;
+            res_cycles <= result_cycles;
+        end else if (res_done_p)
+            res_latch <= 1'b0;
+    end
+
+    // ---- TX FSM: one packet word at a time, host-acked ----
+    localparam ST_IDLE=2'd0, ST_SEND=2'd1;
+    logic [1:0]  st;
+    logic [7:0]  count;      // word index in current packet
+    logic [7:0]  total;
+    logic        is_mirror;
+    logic [15:0] seq;
+    logic [15:0] word_q;
+    logic [7:0]  pix_ptr;
+
+
+    logic [15:0] word_next;      // word at count+1
+    logic [7:0]  pix_next;
+    assign pix_next  = (is_mirror && count >= 8'd3) ? pix_ptr + 8'd2 : pix_ptr;
+    // next word computed inline (avoid function-in-assign evaluation quirks)
+    logic [7:0] cnext;
+    assign cnext = count + 8'd1;
+    always_comb begin
+        word_next = 16'h0000;
+        if (is_mirror) begin
+            case (cnext)
+                8'd0:  word_next = 16'h5AA5;
+                8'd1:  word_next = frame_session;
+                8'd2:  word_next = 16'd0;
+                default: begin
+                    if (cnext <= 8'd100) word_next = {frame_ram[pix_next+8'd1], frame_ram[pix_next]};
+                    else if (cnext == 8'd101) word_next = 16'hA55A;
+                end
+            endcase
+        end else begin
+            case (cnext)
+                8'd0:  word_next = 16'hC33C;
+                8'd1:  word_next = res_session;
+                8'd2:  word_next = 16'd0;
+                8'd3:  word_next = {res_accepted, 3'b0, res_digit};
+                8'd4:  word_next = {8'b0, res_confidence};
+                8'd5:  word_next = res_margin;
+                8'd6:  word_next = res_cycles[15:0];
+                8'd7:  word_next = res_cycles[31:16];
+                8'd8:  word_next = 16'h3CC3;
+                default: word_next = 16'h0000;
+            endcase
+        end
+    end
+
+    always_ff @(posedge clk or negedge reset_n) begin
+        if (!reset_n) begin
+            st <= ST_IDLE; count <= 8'd0; total <= 8'd0; is_mirror <= 1'b0;
+            seq <= 16'd0; word_q <= 16'h0000; pix_ptr <= 8'd0;
+            res_done_p <= 1'b0; mirror_done_p <= 1'b0;
+        end else begin
+            res_done_p <= 1'b0; mirror_done_p <= 1'b0;
+            case (st)
+                ST_IDLE: begin
+                    if (res_latch && !res_done_p) begin
+                        is_mirror <= 1'b0; total <= 8'd12; count <= 8'd0;
+                        word_q <= 16'hC33C; seq <= seq + 16'd1;
+                        st <= ST_SEND;
+                    end else if (mirror_pending && frame_done && !mirror_done_p) begin
+                        is_mirror <= 1'b1; total <= 8'd108; count <= 8'd0;
+                        pix_ptr <= 8'd0;
+                        word_q <= 16'h5AA5; seq <= seq + 16'd1;
+                        st <= ST_SEND;
+                    end
+                end
+                ST_SEND: begin
+                    if (ack_ss == seq) begin
+                        if (count + 8'd1 >= total) begin
+                            count <= 8'd0; st <= ST_IDLE;
+                            if (is_mirror) mirror_done_p <= 1'b1;
+                            else res_done_p <= 1'b1;
+                        end else begin
+                            count <= count + 8'd1;
+                            pix_ptr <= pix_next;
+                            word_q <= word_next;
+                            seq <= seq + 16'd1;
+                        end
+                    end
+                end
+                default: st <= ST_IDLE;
+            endcase
+        end
+    end
+
+    assign probe_word = {seq, word_q};
+endmodule
