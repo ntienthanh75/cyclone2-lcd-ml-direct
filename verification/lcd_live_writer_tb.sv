@@ -6,7 +6,7 @@ module lcd_live_writer_tb;
     parameter FULL_FRAME=0;
     parameter TARGET_CROSS_TEST=0;
     localparam PIXELS=(FULL_FRAME || TARGET_CROSS_TEST) ? 76800 : 400;
-    reg clk=0,reset_n=0,point_valid=0,test_complete=0;
+    reg clk=0,reset_n=0,point_valid=0,clear_screen=0,test_complete=0;
     reg expect_complete=0;
     reg [8:0] point_x=0,point_y=0;
     wire [15:0] lcd_data;

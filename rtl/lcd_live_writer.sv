@@ -15,6 +15,7 @@ module lcd_live_writer #(
     input  logic        clk,
     input  logic        reset_n,
     input  logic        point_valid,
+    input  logic        clear_screen, // live mode: full-frame white clear (joystick k2/k3)
     input  logic        test_complete, // target-test completion, ignored in legacy mode
     input  logic [8:0]  point_x,
     input  logic [8:0]  point_y,
@@ -322,6 +323,13 @@ module lcd_live_writer #(
                     clear_index<=0;clear_x<=0;clear_y<=319;
                     stream_logical_x<=0;stream_logical_y<=0;
                     state<=S_CLEAR_X;
+                end else if (clear_screen && !STATIC_TEST_POINT && !TARGET_CROSS) begin
+                    // Live-mode screen clear: white the whole frame, no mark.
+                    touch_mark_valid <= 1'b0;
+                    clear_index <= 17'd0;
+                    clear_x <= 10'd0;
+                    clear_y <= 9'd319;
+                    state <= S_CLEAR_X;
                 end else if (static_pending) begin
                     // Center of the logical 320x240 display, transformed
                     // to GRAM (x_hw,y_hw)=(120,159).

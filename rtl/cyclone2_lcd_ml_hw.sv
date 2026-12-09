@@ -266,6 +266,7 @@ module cyclone2_lcd_ml_hw #(
         .clk(proc_clk), .reset_n(pipeline_reset_n),
         .test_complete(TARGET_TEST_MODE && target_done),
         .point_valid(TARGET_TEST_MODE?target_draw_valid:lcd_point_valid),
+        .clear_screen(!TARGET_TEST_MODE && clear_frame),
         .point_x(TARGET_TEST_MODE?target_x:point_x), .point_y(TARGET_TEST_MODE?target_y:point_y),
         .lcd_data(lcd_data), .lcd_cs_n(lcd_cs_n), .lcd_rs(lcd_rs),
         .lcd_wr_n(lcd_wr_n), .lcd_rd_n(lcd_rd_n), .lcd_rst_n(lcd_rst_n),
