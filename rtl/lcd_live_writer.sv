@@ -70,6 +70,10 @@ module lcd_live_writer #(
     logic [2:0] draw_dx, draw_dy;
     logic static_pending;
     logic       touch_mark_valid;
+    // one-deep pending latch: points arriving while the writer is busy drawing
+    // a mark are queued instead of dropped, so fast drags stay continuous
+    logic       point_pending;
+    logic [8:0] pend_x, pend_y;
     logic [16:0] touch_mark_index;
     logic [8:0] target_center_x, target_center_y;
     logic completion_frame,completion_shown;
@@ -215,11 +219,19 @@ module lcd_live_writer #(
             // diagnostic is active.  The diagnostic mark is injected above.
             static_pending <= 1'b0;
             touch_mark_valid <= 1'b0;
+            point_pending <= 1'b0; pend_x <= 0; pend_y <= 0;
             touch_mark_index <= 17'd38400;
             target_center_x <= 0; target_center_y <= 0;
             completion_frame<=0;completion_shown<=0;
             stream_logical_x <= 0; stream_logical_y <= 0;
         end else begin
+            // latch points that arrive while busy (S_IDLE/S_DRAW_NEXT consume
+            // point_valid directly in their own branches); diagnostic modes
+            // keep the drop-while-busy policy exercised by the testbench
+            if (point_valid && !STATIC_TEST_POINT && !TARGET_CROSS &&
+                state != S_IDLE && state != S_DRAW_NEXT) begin
+                point_pending <= 1'b1; pend_x <= point_x; pend_y <= point_y;
+            end
             case (state)
                 S_RESET: if (delay_count == RESET_HOLD_CYCLES-1) begin delay_count <= 0; state <= S_INIT_LOAD; end else delay_count <= delay_count + 1'b1;
                 S_INIT_LOAD: begin delay_count <= 0; state <= S_INIT_PULSE; end
@@ -371,7 +383,11 @@ module lcd_live_writer #(
                 end else delay_count <= delay_count + 1'b1;
                 S_DRAW_NEXT: begin
                     if (draw_dx == 4 && draw_dy == 4) begin
-                        if (point_valid) begin
+                        if (point_pending) begin
+                            draw_x <= (pend_y > 235) ? 235 : pend_y;
+                            draw_y <= (pend_x > 315) ? 0 : (315 - pend_x);
+                            draw_dx <= 0; draw_dy <= 0; point_pending <= 1'b0; state <= S_DRAW_X;
+                        end else if (point_valid) begin
                             draw_x <= (point_y > 235) ? 235 : point_y;
                             draw_y <= (point_x > 315) ? 0 : (315 - point_x);
                             draw_dx <= 0; draw_dy <= 0; state <= S_DRAW_X;
