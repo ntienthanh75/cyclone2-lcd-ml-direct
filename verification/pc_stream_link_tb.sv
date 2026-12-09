@@ -30,7 +30,8 @@ module pc_stream_link_tb;
         .result_valid(result_valid), .result_accepted(result_accepted),
         .result_digit(result_digit), .result_confidence(result_confidence),
         .result_margin(result_margin), .result_cycles(result_cycles),
-        .probe_word(probe_word), .ack_src(ack_src)
+        .probe_word(probe_word), .ack_src(ack_src),
+        .dbg()
     );
 
     wire [15:0] seq  = probe_word[31:16];

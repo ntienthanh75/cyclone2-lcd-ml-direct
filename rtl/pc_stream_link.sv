@@ -29,7 +29,10 @@ module pc_stream_link (
     input  logic [31:0] result_cycles,
     // JTAG probe/source ports
     output logic [31:0] probe_word,   // {seq, word}
-    input  logic [15:0] ack_src         // host-written seq echo
+    input  logic [15:0] ack_src,        // host-written seq echo
+    // debug tap (read via the DBG source probe): {3'b0, seq[15:0], count[4:0],
+    //   st[1:0], mirror_pending, frame_done, res_latch, reset_n}
+    output logic [31:0] dbg
 );
     // 2-FF sync for the host-written ack (JTAG clock domain -> proc_clk)
     logic [15:0] ack_s, ack_ss;
@@ -182,4 +185,6 @@ module pc_stream_link (
     end
 
     assign probe_word = {seq, word_q};
+    assign dbg = {7'b0, seq, st, mirror_pending, frame_done, res_latch,
+                  reset_n, count[2:0]};
 endmodule
