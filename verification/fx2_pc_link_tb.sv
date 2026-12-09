@@ -5,7 +5,7 @@
 // Verifies:
 //  1. PC finish/clear commands (0xA5A5, cmd, session) -> cmd_finish/cmd_clear pulses
 //  2. result packet (12 words: 0xC33C .. 0x3CC3 + 3 pad words) - sent exactly once
-//  3. mirror packet (102 words: 0x5AA5, session, 0, 98 packed pixel words, 0xA55A)
+//  3. mirror packet (108 words: 0x5AA5, session, 0, 98 packed pixel words, 0xA55A, 6 pad)
 //  4. mirror still sent when stream_done arrives while TX is busy (frame_done latch)
 //  5. RX waits while TX owns the bus (command during mirror transmission)
 //  6. FLAGB deasserted mid-packet stalls TX_SETUP without splitting an SLWR pulse
@@ -155,15 +155,15 @@ module fx2_pc_link_tb;
         // --- RX must wait and decode it after TX returns to idle ---
         wait (tx_count >= 40);
         rx_pos = 0; rx_remaining = 3'd3;     // finish again (words 0..2)
-        wait (tx_count >= 114);              // both packets fully sent
+        wait (tx_count >= 120);              // both packets fully sent
         wait (finish_count == 2);            // command decoded after TX done
         wait (rx_remaining == 3'd0);
 
         repeat (200) @(negedge clk);
 
-        // exactly one result (12 words) + one mirror (102 words), nothing more
-        if (tx_count != 114) begin
-            $display("FAIL: tx_count=%0d expected exactly 114 (12 result + 102 mirror)", tx_count);
+        // exactly one result (12 words) + one mirror (108 words), nothing more
+        if (tx_count != 120) begin
+            $display("FAIL: tx_count=%0d expected exactly 120 (12 result + 108 mirror)", tx_count);
             failures = failures + 1;
         end
         if (slwr_pulses != tx_count) begin
@@ -188,16 +188,18 @@ module fx2_pc_link_tb;
         expect_word(9,  16'h0000, "result pad");
         expect_word(10, 16'h0000, "result pad");
         expect_word(11, 16'h0000, "result pad");
-        // mirror packet: words 12..113
+        // mirror packet: words 12..119 (trailer at 113, then 6 pad words)
         expect_word(12, 16'h5AA5, "mirror marker");
         expect_word(13, 16'd1,    "mirror session");
         expect_word(14, 16'h0000, "mirror reserved");
         for (i = 0; i < 98; i = i + 1)
             expect_word(15 + i, (((2*i+1) % 16) * 16 + ((2*i) % 16)), "mirror pixel");
         expect_word(113, 16'hA55A, "mirror trailer");
+        for (i = 114; i < 120; i = i + 1)
+            expect_word(i, 16'h0000, "mirror pad");
 
         if (failures == 0)
-            $display("PASS: fx2_pc_link commands+result(12w)+mirror(102w), %0d words, arbitration+flagb-stall OK", tx_count);
+            $display("PASS: fx2_pc_link commands+result(12w)+mirror(108w), %0d words, arbitration+flagb-stall OK", tx_count);
         else
             $display("FAIL: %0d fx2_pc_link errors", failures);
 

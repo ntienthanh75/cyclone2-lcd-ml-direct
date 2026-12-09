@@ -9,11 +9,12 @@ out_pipe/in_pipe) and the overlapped transfer pattern from
 
 Wire protocol (16-bit little-endian words, must match rtl/fx2_pc_link.sv):
 
-  FPGA->PC frame mirror on EP6 IN (102 words):
-      0x5AA5, session_lo, 0x0000, 98 pixel words, 0xA55A
+  FPGA->PC frame mirror on EP6 IN (108 words = 216 bytes, a multiple of the
+  FX2 firmware's 24-byte EP6 AUTOINLEN so the packet auto-commits):
+      0x5AA5, session_lo, 0x0000, 98 pixel words, 0xA55A, 0x0000 x6 (pad)
       pixel word k = {pixel[2k+1], pixel[2k]}  (low nibble = even pixel)
-  FPGA->PC result on EP6 IN (12 words = 24 bytes, a multiple of the FX2
-  firmware's 12-byte EP6 AUTOINLEN so the packet auto-commits, no PKTEND):
+  FPGA->PC result on EP6 IN (12 words = 24 bytes = exactly 1x the FX2
+  firmware's 24-byte EP6 AUTOINLEN, so it auto-commits, no PKTEND):
       0xC33C, session_lo, 0x0000, {accepted,3'b0,digit} low byte, confidence,
       margin, cycles_lo, cycles_hi, 0x3CC3, 0x0000, 0x0000, 0x0000 (pad)
   PC->FPGA command on EP2 OUT (3 words):
@@ -47,7 +48,7 @@ from fx2_winusb_ui import FX2, OVERLAPPED  # noqa: E402
 MIRROR_MARKER = 0x5AA5
 MIRROR_TRAILER = 0xA55A
 MIRROR_PIXEL_WORDS = 98                    # 98 words x 2 nibbles = 196 pixels
-MIRROR_WORDS = 3 + MIRROR_PIXEL_WORDS + 1  # 3 header + 98 pixel + trailer = 102
+MIRROR_WORDS = 3 + MIRROR_PIXEL_WORDS + 1 + 6  # header+98 pixel+trailer+6 pad = 108 (216 B = 9x24 B AUTOIN)
 PIXEL_COUNT = 2 * MIRROR_PIXEL_WORDS       # 196
 FRAME_SIDE = 14                            # 14x14 logical ML frame
 
@@ -94,6 +95,7 @@ def build_mirror_words(session: int, pixels: list[int]) -> list[int]:
     for k in range(MIRROR_PIXEL_WORDS):
         words.append(((pixels[2 * k + 1] & 0xF) << 4) | (pixels[2 * k] & 0xF))
     words.append(MIRROR_TRAILER)
+    words.extend([RESERVED_WORD] * 6)  # pad to 108 words = 216 B = 9x24 B AUTOIN
     return words
 
 
@@ -117,15 +119,18 @@ def build_result_words(session: int, accepted: bool, digit: int,
 # ---------------- packet decoders (marker validation) ----------------
 
 def decode_mirror(words: list[int]) -> dict:
-    """Validate and decode a 102-word frame mirror packet."""
+    """Validate and decode a 108-word frame mirror packet (trailer at index 101, then 6 pad words)."""
     if len(words) != MIRROR_WORDS:
         raise ProtocolError(f"mirror must be {MIRROR_WORDS} words, got {len(words)}")
     if words[0] != MIRROR_MARKER:
         raise ProtocolError(f"bad mirror marker 0x{words[0]:04X}")
     if words[2] != RESERVED_WORD:
         raise ProtocolError(f"mirror reserved word must be 0x0000, got 0x{words[2]:04X}")
-    if words[MIRROR_WORDS - 1] != MIRROR_TRAILER:
-        raise ProtocolError(f"bad mirror trailer 0x{words[MIRROR_WORDS - 1]:04X}")
+    if words[101] != MIRROR_TRAILER:
+        raise ProtocolError(f"bad mirror trailer 0x{words[101]:04X}")
+    for k in range(102, MIRROR_WORDS):
+        if words[k] != RESERVED_WORD:
+            raise ProtocolError(f"mirror pad word {k} must be 0x0000, got 0x{words[k]:04X}")
     pixels = []
     for k in range(MIRROR_PIXEL_WORDS):
         w = words[3 + k]
@@ -407,8 +412,10 @@ def selftest() -> int:
     # 8: marker / length / field validation rejects bad packets
     raises(lambda: decode_packet([0x1234] + [0] * 8), "unknown marker rejected")
     raises(lambda: decode_mirror(mwords[:MIRROR_WORDS - 1]), "short mirror rejected")
-    bad = list(mwords); bad[-1] = 0x0000
+    bad = list(mwords); bad[101] = 0x0000
     raises(lambda: decode_mirror(bad), "bad mirror trailer rejected")
+    bad = list(mwords); bad[105] = 0x0001
+    raises(lambda: decode_mirror(bad), "nonzero mirror pad rejected")
     bad = list(mwords); bad[2] = 0x0001
     raises(lambda: decode_mirror(bad), "mirror reserved word must be 0x0000")
     bad = list(mwords); bad[3] = 0xFF00

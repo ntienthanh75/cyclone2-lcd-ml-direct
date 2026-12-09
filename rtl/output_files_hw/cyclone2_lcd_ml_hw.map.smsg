@@ -1,2 +1,2 @@
 Warning (10268): Verilog HDL information at ml_inference_scanpipe.sv(62): always construct contains both blocking and non-blocking assignments
-Info (10281): Verilog HDL Declaration information at fx2_pc_link.sv(154): object "RX_WAIT" differs only in case from object "rx_wait" in the same scope
+Info (10281): Verilog HDL Declaration information at fx2_pc_link.sv(156): object "RX_WAIT" differs only in case from object "rx_wait" in the same scope

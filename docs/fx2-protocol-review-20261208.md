@@ -51,4 +51,8 @@ Verdict: **PASS WITH NOTES** — 2 actionable findings (#2 flagb mid-pulse, #6 f
 | 2 | SLWR pulse could end while FLAGB low (word lost if EP6 fills mid-packet) | TX_WRITE now holds the pulse until `flagb_ss` is high at release; tb checks no SLWR rising edge while `flagb_ss` low |
 | 6 | second stream_start could overwrite frame_session while old frame in flight | `frame_active` latch (set on accepted stream_start, cleared by mirror_done_p); session/mirror only update when no frame active; PC finish already gated by `!ml_busy` |
 
-After fixes: fx2_pc_link_run PASS (114 words exactly), all 12 sims PASS, ci_check OK, Quartus compile SUCCESS (see docs/fx2-pc-link-20261208.md).
+After fixes: fx2_pc_link_run PASS (120 words exactly), all 12 sims PASS, ci_check OK, Quartus compile SUCCESS (see docs/fx2-pc-link-20261208.md).
+
+## Addendum (2026-12-09): AUTOINLEN corrected to 24 bytes
+
+The review prompt assumed EP6 AUTOINLEN = 12 bytes (per the fx2-loopback README). The actual loaded image `build/fx2_ml_slavefifo.bix` (loaded by `C:/Users/ntien/fx2_load_ram.py`) sets `EP6AUTOINLENL = 0x18` = **24 bytes** (verified in `bridge.c:51` and the built `bridge.lst`). With 24 bytes, the old 102-word mirror (204 B = 8×24 + 12) would have left 12 bytes uncommitted — a host-side hang. Fix: mirror packet padded to **108 words = 216 B = 9×24**; result stays 12 words = 24 B = 1×24. Re-verified: fx2_pc_link_run PASS (exactly 120 words), selftest 34/34, all sims + CI + Quartus compile OK.

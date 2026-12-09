@@ -6,18 +6,20 @@
 //
 // Packets (16-bit words, little-endian on the wire):
 //   frame mirror (FPGA->PC): 0x5AA5, session, 0x0000,
-//                            98 words packing 196 4-bit pixels, 0xA55A
-//                            -> 102 words = 204 bytes
+//                            98 words packing 196 4-bit pixels, 0xA55A,
+//                            0x0000 x6 (pad)
+//                            -> 108 words = 216 bytes
 //   result (FPGA->PC):        0xC33C, session, 0x0000,
 //                            {accepted, 3'b0, digit}, confidence, margin,
 //                            cycles_lo, cycles_hi, 0x3CC3, 0x0000 x3 (pad)
 //                            -> 12 words = 24 bytes
 //   command (PC->FPGA):       0xA5A5, cmd (0x0001 finish, 0x0002 clear), session
 //
-// Firmware requirement (same as the hardware-validated fx2-loopback image):
-// asynchronous slave-FIFO mode with EP6 AUTOINLEN = 12 bytes and no PKTEND.
-// Both FPGA->PC packet sizes are exact multiples of 12 bytes (204 = 17x12,
-// 24 = 2x12), so every packet auto-commits without a short-packet PKTEND.
+// Firmware requirement (same image as the hardware-validated fx2-loopback,
+// build/fx2_ml_slavefifo.bix loaded by fx2_load_ram.py): asynchronous
+// slave-FIFO mode with EP6 AUTOINLEN = 0x18 = 24 bytes and no PKTEND.
+// Both FPGA->PC packet sizes are exact multiples of 24 bytes (216 = 9x24,
+// 24 = 1x24), so every packet auto-commits without a short-packet PKTEND.
 //
 // Bus discipline: EP2 (RX) and EP6 (TX) share the FIFODATA/FIFOADR pins, so
 // the RX and TX engines are mutually exclusive - RX only starts when the TX
@@ -236,7 +238,7 @@ module fx2_pc_link #(
                     end else if (mirror_pending && frame_done && !mirror_done_p
                                  && rx_state == RX_IDLE) begin
                         tx_is_mirror <= 1'b1;
-                        tx_total <= 8'd102;
+                        tx_total <= 8'd108;
                         tx_count <= 8'd0;
                         pix_ptr <= 8'd0;
                         tx_word <= 16'h5AA5;

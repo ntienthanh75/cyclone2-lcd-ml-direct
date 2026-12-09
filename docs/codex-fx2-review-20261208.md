@@ -80,7 +80,7 @@ Verdict at review time: **FAIL** — 9 findings (6 high, 3 medium). All findings
 
 | # | Finding | Fix |
 |---|---------|-----|
-| 1 | result packet sent twice (`res_latch` cleared one cycle too late) | TX_IDLE start gated with `!res_done_p` / `!mirror_done_p`; tb now requires exactly 114 words (12 result + 102 mirror) |
+| 1 | result packet sent twice (`res_latch` cleared one cycle too late) | TX_IDLE start gated with `!res_done_p` / `!mirror_done_p`; tb now requires exactly 120 words (12 result + 108 mirror) |
 | 2 | RX/TX shared-bus conflict | mutual exclusion: RX starts only when `tx_state==TX_IDLE`, TX only when `rx_state==RX_IDLE` |
 | 3 | FLAGB dropping mid-pulse could split one SLWR pulse into two writes | FLAGB is checked in TX_SETUP before the pulse; TX_WRITE holds SLWR low one clean 4-cycle pulse per word; tb asserts no SLWR falling edge while `flagb_ss` low |
 | 4 | DATA/FIFOADR not held after SLWR rising edge | `fifodata` held through TX_NEXT (`!slwr \|\| tx_state==TX_NEXT`); FIFOADR already stays EP6 through TX_NEXT |
@@ -90,7 +90,7 @@ Verdict at review time: **FAIL** — 9 findings (6 high, 3 medium). All findings
 | 8 | parser consumed only 2 of 3 command words | added `rx_sess` state; 3rd word (session) consumed explicitly |
 | 9 | tb could PASS with protocol errors | tb rewritten: 3-word commands, FLAGA modeled as EP2 not-empty (drops after 3rd word), exact word count, trailer/pad checks, FLAGB stall mid-packet, command-during-TX |
 
-After fixes: `fx2_pc_link_run.do` PASS (114 words exactly), all 12 sims PASS,
+After fixes: `fx2_pc_link_run.do` PASS (120 words exactly), all 12 sims PASS,
 `tools/fx2_pc_link.py --selftest` 33/33 PASS, `tools/ci_check.py` CI CHECK OK,
 Quartus full compile SUCCESS — 4,334/4,608 LE (94%), 61/89 pins, 56,672 mem bits,
 TimeQuest 0 errors.
