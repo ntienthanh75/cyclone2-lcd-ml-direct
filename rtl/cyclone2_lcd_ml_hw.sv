@@ -259,7 +259,7 @@ module cyclone2_lcd_ml_hw #(
         );
     end endgenerate
 
-    lcd_live_writer #(.STATIC_TEST_POINT(1'b1),.TARGET_CROSS(TARGET_TEST_MODE)) lcd_writer (
+    lcd_live_writer #(.STATIC_TEST_POINT(1'b0),.TARGET_CROSS(TARGET_TEST_MODE)) lcd_writer (
         .clk(proc_clk), .reset_n(pipeline_reset_n),
         .test_complete(TARGET_TEST_MODE && target_done),
         .point_valid(TARGET_TEST_MODE?target_draw_valid:lcd_point_valid),
