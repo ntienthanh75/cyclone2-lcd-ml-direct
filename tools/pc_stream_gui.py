@@ -20,11 +20,13 @@ ROOT = Path(__file__).resolve().parents[1]
 STP = Path(r"D:\Program\altera\13.0sp1\quartus\bin64\quartus_stp.exe")
 sys.path.insert(0, str(ROOT / "tools"))
 from fx2_pc_link import MIRROR_MARKER, RESULT_MARKER, MIRROR_WORDS, RESULT_WORDS, decode_packet  # noqa: E402
+from eval_ml import load_model, predict_int  # noqa: E402
 
 import tkinter as tk
 
-CELL = 28          # px per 14x14 cell on screen
 N = 14
+SCALE = 1.2
+W_PX, H_PX = int(320 * SCALE), int(240 * SCALE)  # match LCD aspect 320x240
 WORDS = 132        # mirror(108) + result(12) + margin
 
 
@@ -65,14 +67,21 @@ def poller(q: queue.Queue, stop: threading.Event):
 def main() -> int:
     root = tk.Tk()
     root.title("FPGA LCD -> PC (USB-Blaster JTAG stream)")
-    canvas = tk.Canvas(root, width=N * CELL, height=N * CELL, bg="white",
+    canvas = tk.Canvas(root, width=W_PX, height=H_PX, bg="white",
                        highlightthickness=1, highlightbackground="#888")
     canvas.pack(padx=8, pady=8)
     info = tk.Label(root, text="waiting for a drawing... (draw on LCD, flick joystick k1)",
                     font=("Consolas", 12))
     info.pack(pady=(0, 8))
-    result = tk.Label(root, text="", font=("Consolas", 28, "bold"), fg="#0a7")
-    result.pack(pady=(0, 8))
+    result = tk.Label(root, text="", font=("Consolas", 24, "bold"), fg="#0a7")
+    result.pack(pady=(0, 2))
+    pcpred = tk.Label(root, text="", font=("Consolas", 14), fg="#06c")
+    pcpred.pack(pady=(0, 8))
+    try:
+        MODEL = load_model()
+    except Exception as e:
+        MODEL = None
+        print("model load failed:", e)
 
     q: queue.Queue = queue.Queue()
     stop = threading.Event()
@@ -82,13 +91,16 @@ def main() -> int:
     seen = set()
 
     def draw_frame(pixels):
+        # render the 14x14 frame at the LCD's 320x240 aspect: cell k spans
+        # the same pixel range as touch_frame_adapter's map_x/map_y thresholds
         canvas.delete("all")
+        cw, ch = W_PX / N, H_PX / N
         for r in range(N):
             for c in range(N):
                 v = pixels[r * N + c]
                 if v:
                     shade = 255 - min(v, 15) * 17
-                    canvas.create_rectangle(c * CELL, r * CELL, (c + 1) * CELL, (r + 1) * CELL,
+                    canvas.create_rectangle(c * cw, r * ch, (c + 1) * cw, (r + 1) * ch,
                                             fill=f"#{shade:02x}{shade:02x}{shade:02x}", outline="")
 
     def pump():
@@ -102,6 +114,10 @@ def main() -> int:
                     seen.add(sess)
                     draw_frame(p["pixels"])
                     info.config(text=f"session 0x{sess:04X} - frame captured from FPGA")
+                    if MODEL is not None:
+                        w1, b1, w2, b2 = MODEL
+                        d, conf, margin, _ = predict_int(p["pixels"], w1, b1, w2, b2)
+                        pcpred.config(text=f"PC model: digit={d} conf={conf} margin={margin}")
                 elif p["type"] == "result":
                     sess = p["session"]
                     if sess in seen and any(s == sess for s in seen):
