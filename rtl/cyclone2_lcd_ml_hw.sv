@@ -117,6 +117,7 @@ module cyclone2_lcd_ml_hw #(
     logic ml_busy;
     // PC finish is accepted only when the ML pipeline is idle, so a result
     // always belongs to the frame whose session was latched at stream start
+    wire [3:0] joy_edge = joy_prev & ~joy_sync; // one-hot press events k1..k4
     assign start_stream  = (joy_prev[0] && !joy_sync[0]) || (fx2_cmd_finish && !ml_busy);
     assign clear_frame   = (joy_prev[1] && !joy_sync[1]) ||
                            (joy_prev[2] && !joy_sync[2]) || fx2_cmd_clear;
@@ -352,6 +353,7 @@ module cyclone2_lcd_ml_hw #(
             .result_digit(result_digit), .result_confidence(result_confidence),
             .result_margin(result_margin), .result_cycles(result_cycles),
             .point_valid(point_valid), .point_x(point_x), .point_y(point_y),
+            .joy_event(joy_edge),
             .probe_word(strm_probe), .ack_src(strm_ack)
         );
     end endgenerate

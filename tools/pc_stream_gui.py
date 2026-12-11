@@ -106,6 +106,9 @@ def split_packets(words: list) -> list:
         elif w == POINT_MARKER and i + 3 <= len(words):
             packets.append({"type": "point", "x": words[i + 1] & 0x1FF, "y": words[i + 2] & 0x1FF})
             i += 3
+        elif w == 0x4A4A and i + 2 <= len(words):
+            packets.append({"type": "joy", "ch": words[i + 1] & 0xF})
+            i += 2
         else:
             i += 1
     return packets
@@ -124,6 +127,8 @@ def poller(q: queue.Queue, stop: threading.Event):
                     log(f"RX mirror session=0x{p['session']:04X} cells={sum(1 for v in p['pixels'] if v)}")
                 elif p["type"] == "result":
                     log(f"RX result session=0x{p['session']:04X} digit={p['digit']} conf={p['confidence']} margin={p['margin']} accepted={p['accepted']}")
+                elif p["type"] == "joy":
+                    log(f"RX joy channel k{p['ch']+1} pressed")
                 q.put(p)
         except Exception as e:
             log("poller error: " + repr(e))
@@ -275,6 +280,8 @@ def main() -> int:
                         w1, b1, w2, b2 = MODEL
                         d, c, m, _ = predict_int(fr, w1, b1, w2, b2)
                         pcpred.config(text=f"PC model: digit={d} conf={c} margin={m}")
+                elif t == "joy":
+                    logbox.insert(tk.END, "joystick k%d pressed\n" % (p["ch"] + 1)); logbox.see(tk.END)
                 elif t == "error":
                     logbox.insert(tk.END, "capture error (retrying): " + p["msg"][:100] + "\n")
                     logbox.see(tk.END)
