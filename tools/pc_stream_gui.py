@@ -116,11 +116,28 @@ def split_packets(words: list) -> list:
 
 def poller(q: queue.Queue, stop: threading.Event):
     tmp = Path(tempfile.gettempdir()) / "pc_stream_gui.csv"
+    buf = []  # rolling buffer: packets may straddle capture boundaries
     while not stop.is_set():
         try:
             words = capture_once(tmp)
             log("RX words: " + " ".join(f"{w:04X}" for w in words[:12]) + (" ..." if len(words) > 12 else ""))
-            for p in split_packets(words):
+            buf += words
+            packets = []
+            i = 0
+            while i < len(buf):
+                w = buf[i]
+                if w == MIRROR_MARKER and i + MIRROR_WORDS <= len(buf):
+                    packets.append(decode_packet(buf[i:i + MIRROR_WORDS])); i += MIRROR_WORDS
+                elif w == RESULT_MARKER and i + RESULT_WORDS <= len(buf):
+                    packets.append(decode_packet(buf[i:i + RESULT_WORDS])); i += RESULT_WORDS
+                elif w == POINT_MARKER and i + 3 <= len(buf):
+                    packets.append({"type": "point", "x": buf[i + 1] & 0x1FF, "y": buf[i + 2] & 0x1FF}); i += 3
+                elif w == 0x4A4A and i + 2 <= len(buf):
+                    packets.append({"type": "joy", "ch": buf[i + 1] & 0x3, "pressed": (buf[i + 1] >> 2) & 1}); i += 2
+                else:
+                    i += 1
+            buf = buf[i:]
+            for p in packets:
                 if p["type"] == "point":
                     log(f"RX point  x={p['x']} y={p['y']}")
                 elif p["type"] == "mirror":
