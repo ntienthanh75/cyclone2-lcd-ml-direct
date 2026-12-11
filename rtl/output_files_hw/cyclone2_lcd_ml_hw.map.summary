@@ -1,12 +1,12 @@
-Analysis & Synthesis Status : Successful - Fri Dec 11 21:40:08 2026
+Analysis & Synthesis Status : Successful - Fri Dec 11 22:21:40 2026
 Quartus II 64-Bit Version : 13.0.1 Build 232 06/12/2013 SP 1 SJ Web Edition
 Revision Name : cyclone2_lcd_ml_hw
 Top-level Entity Name : cyclone2_lcd_ml_hw
 Family : Cyclone II
-Total logic elements : 5,012
-    Total combinational functions : 4,401
-    Dedicated logic registers : 1,996
-Total registers : 1996
+Total logic elements : 4,939
+    Total combinational functions : 4,328
+    Dedicated logic registers : 1,978
+Total registers : 1978
 Total pins : 61
 Total virtual pins : 0
 Total memory bits : 55,888
