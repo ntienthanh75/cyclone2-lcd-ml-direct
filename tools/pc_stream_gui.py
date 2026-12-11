@@ -179,7 +179,7 @@ def main() -> int:
     btns = tk.Frame(root); btns.pack(fill=tk.X)
     tk.Label(root, text="waiting for drawing... (draw on LCD, flick joystick k1 to submit)",
              font=("Consolas", 11)).pack()
-    state = {"seen": set(), "last_sess": None, "bmp": [[0] * 320 for _ in range(240)]}
+    state = {"seen_mirror": set(), "seen_result": set(), "last_sess": None, "bmp": [[0] * 320 for _ in range(240)]}
 
     hist = ttk.Treeview(root, columns=("sess", "pred", "conf", "margin", "true", "ok"), height=6)
     for c, w in (("sess", 60), ("pred", 40), ("conf", 50), ("margin", 60), ("true", 50), ("ok", 40)):
@@ -266,9 +266,9 @@ def main() -> int:
                                     state["bmp"][y + dy][x + dx] = 1
                 elif t == "mirror":
                     sess = p["session"]
-                    if sess in state["seen"]:
+                    if sess in state["seen_mirror"]:
                         continue
-                    state["seen"].add(sess)
+                    state["seen_mirror"].add(sess)
                     state["last_sess"] = sess
                     live.delete("all")
                     state["bmp"] = [[0] * 320 for _ in range(240)]
@@ -285,7 +285,9 @@ def main() -> int:
                     log(f"mirror session=0x{sess:04X} cells={sum(1 for v in p['pixels'] if v)}")
                 elif t == "result":
                     sess = p["session"]
-                    state["seen"].add(sess)
+                    if sess in state["seen_result"]:
+                        continue
+                    state["seen_result"].add(sess)
                     state["last_sess"] = sess
                     acc = "OK" if p["accepted"] else "rejected"
                     result.config(text=f"FPGA: digit={p['digit']} ({acc}, conf {p['confidence']})")
