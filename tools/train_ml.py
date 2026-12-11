@@ -76,6 +76,8 @@ def build_dataset():
             if (f.name, sess) in LABELS and frame.sum() > 20:
                 real.append((frame, LABELS[(f.name, sess)]))
     for frame, label in real:
+        # old captures are in raw (transposed) orientation; rotate to upright
+        frame = np.rot90(frame.reshape(14, 14), 1).flatten()
         X.append(frame / 15.0); Y.append(label)
         for dx in (-1, 0, 1):
             for dy in (-1, 0, 1):

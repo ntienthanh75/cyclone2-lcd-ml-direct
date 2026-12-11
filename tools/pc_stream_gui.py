@@ -238,10 +238,6 @@ def main() -> int:
     threading.Thread(target=poller, args=(q, stop), daemon=True).start()
 
     def draw_frame(pixels):
-        # FPGA frame axes are transposed vs the LCD as the user sees it:
-        # rotate 90 deg CCW for display (ML still uses the raw frame)
-        import numpy as _np
-        pixels = _np.rot90(_np.asarray(pixels).reshape(N, N), 1).flatten().tolist()
         frame_cv.delete("all")
         cw, ch = (W_PX // 2) / N, (H_PX // 2) / N
         for r in range(N):

@@ -3,11 +3,11 @@ TimeQuest Timing Analyzer Summary
 ------------------------------------------------------------
 
 Type  : Slow Model Setup 'clk50'
-Slack : 18.503
+Slack : 18.502
 TNS   : 0.000
 
 Type  : Slow Model Setup 'proc_clk'
-Slack : 171.818
+Slack : 170.937
 TNS   : 0.000
 
 Type  : Slow Model Hold 'clk50'
@@ -19,11 +19,11 @@ Slack : 0.499
 TNS   : 0.000
 
 Type  : Slow Model Recovery 'proc_clk'
-Slack : 191.105
+Slack : 192.160
 TNS   : 0.000
 
 Type  : Slow Model Removal 'proc_clk'
-Slack : 8.162
+Slack : 7.104
 TNS   : 0.000
 
 Type  : Slow Model Minimum Pulse Width 'clk50'
@@ -43,7 +43,7 @@ Slack : 19.506
 TNS   : 0.000
 
 Type  : Fast Model Setup 'proc_clk'
-Slack : 191.440
+Slack : 190.874
 TNS   : 0.000
 
 Type  : Fast Model Hold 'clk50'
@@ -55,11 +55,11 @@ Slack : 0.215
 TNS   : 0.000
 
 Type  : Fast Model Recovery 'proc_clk'
-Slack : 196.479
+Slack : 197.049
 TNS   : 0.000
 
 Type  : Fast Model Removal 'proc_clk'
-Slack : 3.247
+Slack : 2.676
 TNS   : 0.000
 
 Type  : Fast Model Minimum Pulse Width 'clk50'

@@ -68,7 +68,9 @@ module touch_frame_adapter (
     always_comb begin
         mapped_x = map_x(point_x);
         mapped_y = map_y(point_y);
-        cell_index = mapped_y * 14 + mapped_x;
+        // store the frame in the orientation the user sees on the LCD
+        // (display = rot90 CCW of the raw map): new[r][c] = old[c][13-r]
+        cell_index = (13 - mapped_x) * 14 + mapped_y;
     end
 
     always_ff @(posedge clk) begin

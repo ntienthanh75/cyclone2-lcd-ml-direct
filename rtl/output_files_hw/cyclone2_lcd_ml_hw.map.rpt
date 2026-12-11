@@ -1,5 +1,5 @@
 Analysis & Synthesis report for cyclone2_lcd_ml_hw
-Fri Dec 11 17:49:19 2026
+Fri Dec 11 18:59:24 2026
 Quartus II 64-Bit Version 13.0.1 Build 232 06/12/2013 Service Pack 1 SJ Web Edition
 
 
@@ -89,13 +89,13 @@ applicable agreement for further details.
 +--------------------------------------------------------------------------------------+
 ; Analysis & Synthesis Summary                                                         ;
 +------------------------------------+-------------------------------------------------+
-; Analysis & Synthesis Status        ; Successful - Fri Dec 11 17:49:19 2026           ;
+; Analysis & Synthesis Status        ; Successful - Fri Dec 11 18:59:24 2026           ;
 ; Quartus II 64-Bit Version          ; 13.0.1 Build 232 06/12/2013 SP 1 SJ Web Edition ;
 ; Revision Name                      ; cyclone2_lcd_ml_hw                              ;
 ; Top-level Entity Name              ; cyclone2_lcd_ml_hw                              ;
 ; Family                             ; Cyclone II                                      ;
-; Total logic elements               ; 4,902                                           ;
-;     Total combinational functions  ; 4,291                                           ;
+; Total logic elements               ; 4,906                                           ;
+;     Total combinational functions  ; 4,295                                           ;
 ;     Dedicated logic registers      ; 1,962                                           ;
 ; Total registers                    ; 1962                                            ;
 ; Total pins                         ; 61                                              ;
@@ -283,17 +283,17 @@ applicable agreement for further details.
 +---------------------------------------------+----------+
 ; Resource                                    ; Usage    ;
 +---------------------------------------------+----------+
-; Estimated Total logic elements              ; 4,902    ;
+; Estimated Total logic elements              ; 4,906    ;
 ;                                             ;          ;
-; Total combinational functions               ; 4291     ;
+; Total combinational functions               ; 4295     ;
 ; Logic element usage by number of LUT inputs ;          ;
-;     -- 4 input functions                    ; 2683     ;
-;     -- 3 input functions                    ; 849      ;
+;     -- 4 input functions                    ; 2678     ;
+;     -- 3 input functions                    ; 858      ;
 ;     -- <=2 input functions                  ; 759      ;
 ;                                             ;          ;
 ; Logic elements by mode                      ;          ;
-;     -- normal mode                          ; 3508     ;
-;     -- arithmetic mode                      ; 783      ;
+;     -- normal mode                          ; 3507     ;
+;     -- arithmetic mode                      ; 788      ;
 ;                                             ;          ;
 ; Total registers                             ; 1962     ;
 ;     -- Dedicated logic registers            ; 1962     ;
@@ -304,7 +304,7 @@ applicable agreement for further details.
 ; Embedded Multiplier 9-bit elements          ; 5        ;
 ; Maximum fan-out node                        ; proc_clk ;
 ; Maximum fan-out                             ; 1948     ;
-; Total fan-out                               ; 22718    ;
+; Total fan-out                               ; 22724    ;
 ; Average fan-out                             ; 3.52     ;
 +---------------------------------------------+----------+
 
@@ -314,19 +314,19 @@ applicable agreement for further details.
 +-------------------------------------------------------------------+-------------------+--------------+-------------+--------------+---------+-----------+------+--------------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+--------------+
 ; Compilation Hierarchy Node                                        ; LC Combinationals ; LC Registers ; Memory Bits ; DSP Elements ; DSP 9x9 ; DSP 18x18 ; Pins ; Virtual Pins ; Full Hierarchy Name                                                                                                                                                                                                                  ; Library Name ;
 +-------------------------------------------------------------------+-------------------+--------------+-------------+--------------+---------+-----------+------+--------------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+--------------+
-; |cyclone2_lcd_ml_hw                                               ; 4291 (99)         ; 1962 (118)   ; 55888       ; 5            ; 1       ; 2         ; 61   ; 0            ; |cyclone2_lcd_ml_hw                                                                                                                                                                                                                  ; work         ;
+; |cyclone2_lcd_ml_hw                                               ; 4295 (99)         ; 1962 (118)   ; 55888       ; 5            ; 1       ; 2         ; 61   ; 0            ; |cyclone2_lcd_ml_hw                                                                                                                                                                                                                  ; work         ;
 ;    |altsource_probe:pc_stream.strm_transport|                     ; 73 (0)            ; 57 (0)       ; 0           ; 0            ; 0       ; 0         ; 0    ; 0            ; |cyclone2_lcd_ml_hw|altsource_probe:pc_stream.strm_transport                                                                                                                                                                         ; work         ;
 ;       |altsource_probe_body:altsource_probe_body_inst|            ; 73 (3)            ; 57 (0)       ; 0           ; 0            ; 0       ; 0         ; 0    ; 0            ; |cyclone2_lcd_ml_hw|altsource_probe:pc_stream.strm_transport|altsource_probe_body:altsource_probe_body_inst                                                                                                                          ; work         ;
 ;          |altsource_probe_impl:\wider_probe_gen:wider_probe_inst| ; 70 (53)           ; 57 (49)      ; 0           ; 0            ; 0       ; 0         ; 0    ; 0            ; |cyclone2_lcd_ml_hw|altsource_probe:pc_stream.strm_transport|altsource_probe_body:altsource_probe_body_inst|altsource_probe_impl:\wider_probe_gen:wider_probe_inst                                                                   ; work         ;
 ;             |sld_rom_sr:\instance_id_gen:rom_info_inst|           ; 17 (17)           ; 8 (8)        ; 0           ; 0            ; 0       ; 0         ; 0    ; 0            ; |cyclone2_lcd_ml_hw|altsource_probe:pc_stream.strm_transport|altsource_probe_body:altsource_probe_body_inst|altsource_probe_impl:\wider_probe_gen:wider_probe_inst|sld_rom_sr:\instance_id_gen:rom_info_inst                         ; work         ;
-;    |lcd_live_writer:lcd_writer|                                   ; 672 (672)         ; 130 (130)    ; 0           ; 0            ; 0       ; 0         ; 0    ; 0            ; |cyclone2_lcd_ml_hw|lcd_live_writer:lcd_writer                                                                                                                                                                                       ; work         ;
-;    |pc_stream_link:pc_stream.stream_link|                         ; 978 (978)         ; 486 (486)    ; 0           ; 0            ; 0       ; 0         ; 0    ; 0            ; |cyclone2_lcd_ml_hw|pc_stream_link:pc_stream.stream_link                                                                                                                                                                             ; work         ;
-;    |sld_hub:auto_hub|                                             ; 113 (1)           ; 78 (0)       ; 0           ; 0            ; 0       ; 0         ; 0    ; 0            ; |cyclone2_lcd_ml_hw|sld_hub:auto_hub                                                                                                                                                                                                 ; work         ;
-;       |sld_jtag_hub:\jtag_hub_gen:sld_jtag_hub_inst|              ; 112 (76)          ; 78 (50)      ; 0           ; 0            ; 0       ; 0         ; 0    ; 0            ; |cyclone2_lcd_ml_hw|sld_hub:auto_hub|sld_jtag_hub:\jtag_hub_gen:sld_jtag_hub_inst                                                                                                                                                    ; work         ;
+;    |lcd_live_writer:lcd_writer|                                   ; 673 (673)         ; 130 (130)    ; 0           ; 0            ; 0       ; 0         ; 0    ; 0            ; |cyclone2_lcd_ml_hw|lcd_live_writer:lcd_writer                                                                                                                                                                                       ; work         ;
+;    |pc_stream_link:pc_stream.stream_link|                         ; 979 (979)         ; 486 (486)    ; 0           ; 0            ; 0       ; 0         ; 0    ; 0            ; |cyclone2_lcd_ml_hw|pc_stream_link:pc_stream.stream_link                                                                                                                                                                             ; work         ;
+;    |sld_hub:auto_hub|                                             ; 110 (1)           ; 78 (0)       ; 0           ; 0            ; 0       ; 0         ; 0    ; 0            ; |cyclone2_lcd_ml_hw|sld_hub:auto_hub                                                                                                                                                                                                 ; work         ;
+;       |sld_jtag_hub:\jtag_hub_gen:sld_jtag_hub_inst|              ; 109 (73)          ; 78 (50)      ; 0           ; 0            ; 0       ; 0         ; 0    ; 0            ; |cyclone2_lcd_ml_hw|sld_hub:auto_hub|sld_jtag_hub:\jtag_hub_gen:sld_jtag_hub_inst                                                                                                                                                    ; work         ;
 ;          |sld_rom_sr:hub_info_reg|                                ; 19 (19)           ; 9 (9)        ; 0           ; 0            ; 0       ; 0         ; 0    ; 0            ; |cyclone2_lcd_ml_hw|sld_hub:auto_hub|sld_jtag_hub:\jtag_hub_gen:sld_jtag_hub_inst|sld_rom_sr:hub_info_reg                                                                                                                            ; work         ;
 ;          |sld_shadow_jsm:shadow_jsm|                              ; 17 (17)           ; 19 (19)      ; 0           ; 0            ; 0       ; 0         ; 0    ; 0            ; |cyclone2_lcd_ml_hw|sld_hub:auto_hub|sld_jtag_hub:\jtag_hub_gen:sld_jtag_hub_inst|sld_shadow_jsm:shadow_jsm                                                                                                                          ; work         ;
-;    |touch_ml_scanpipe_top:pipeline|                               ; 2356 (0)          ; 1093 (0)     ; 55888       ; 5            ; 1       ; 2         ; 0    ; 0            ; |cyclone2_lcd_ml_hw|touch_ml_scanpipe_top:pipeline                                                                                                                                                                                   ; work         ;
-;       |ml_inference_scanpipe:ml_path|                             ; 1345 (1300)       ; 720 (719)    ; 55888       ; 5            ; 1       ; 2         ; 0    ; 0            ; |cyclone2_lcd_ml_hw|touch_ml_scanpipe_top:pipeline|ml_inference_scanpipe:ml_path                                                                                                                                                     ; work         ;
+;    |touch_ml_scanpipe_top:pipeline|                               ; 2361 (0)          ; 1093 (0)     ; 55888       ; 5            ; 1       ; 2         ; 0    ; 0            ; |cyclone2_lcd_ml_hw|touch_ml_scanpipe_top:pipeline                                                                                                                                                                                   ; work         ;
+;       |ml_inference_scanpipe:ml_path|                             ; 1346 (1301)       ; 720 (719)    ; 55888       ; 5            ; 1       ; 2         ; 0    ; 0            ; |cyclone2_lcd_ml_hw|touch_ml_scanpipe_top:pipeline|ml_inference_scanpipe:ml_path                                                                                                                                                     ; work         ;
 ;          |altsyncram:b1_rom|                                      ; 0 (0)             ; 0 (0)        ; 1024        ; 0            ; 0       ; 0         ; 0    ; 0            ; |cyclone2_lcd_ml_hw|touch_ml_scanpipe_top:pipeline|ml_inference_scanpipe:ml_path|altsyncram:b1_rom                                                                                                                                   ; work         ;
 ;             |altsyncram_mrv:auto_generated|                       ; 0 (0)             ; 0 (0)        ; 1024        ; 0            ; 0       ; 0         ; 0    ; 0            ; |cyclone2_lcd_ml_hw|touch_ml_scanpipe_top:pipeline|ml_inference_scanpipe:ml_path|altsyncram:b1_rom|altsyncram_mrv:auto_generated                                                                                                     ; work         ;
 ;          |altsyncram:b2_rom|                                      ; 0 (0)             ; 0 (0)        ; 320         ; 0            ; 0       ; 0         ; 0    ; 0            ; |cyclone2_lcd_ml_hw|touch_ml_scanpipe_top:pipeline|ml_inference_scanpipe:ml_path|altsyncram:b2_rom                                                                                                                                   ; work         ;
@@ -344,9 +344,9 @@ applicable agreement for further details.
 ;             |mult_fus:auto_generated|                             ; 0 (0)             ; 0 (0)        ; 0           ; 1            ; 1       ; 0         ; 0    ; 0            ; |cyclone2_lcd_ml_hw|touch_ml_scanpipe_top:pipeline|ml_inference_scanpipe:ml_path|lpm_mult:Mult0|mult_fus:auto_generated                                                                                                              ; work         ;
 ;          |lpm_mult:Mult1|                                         ; 37 (0)            ; 0 (0)        ; 0           ; 4            ; 0       ; 2         ; 0    ; 0            ; |cyclone2_lcd_ml_hw|touch_ml_scanpipe_top:pipeline|ml_inference_scanpipe:ml_path|lpm_mult:Mult1                                                                                                                                      ; work         ;
 ;             |mult_vvs:auto_generated|                             ; 37 (37)           ; 0 (0)        ; 0           ; 4            ; 0       ; 2         ; 0    ; 0            ; |cyclone2_lcd_ml_hw|touch_ml_scanpipe_top:pipeline|ml_inference_scanpipe:ml_path|lpm_mult:Mult1|mult_vvs:auto_generated                                                                                                              ; work         ;
-;       |touch_capture_top:touch_path|                              ; 1011 (0)          ; 373 (0)      ; 0           ; 0            ; 0       ; 0         ; 0    ; 0            ; |cyclone2_lcd_ml_hw|touch_ml_scanpipe_top:pipeline|touch_capture_top:touch_path                                                                                                                                                      ; work         ;
-;          |touch_frame_adapter:frame|                              ; 531 (531)         ; 216 (216)    ; 0           ; 0            ; 0       ; 0         ; 0    ; 0            ; |cyclone2_lcd_ml_hw|touch_ml_scanpipe_top:pipeline|touch_capture_top:touch_path|touch_frame_adapter:frame                                                                                                                            ; work         ;
-;          |xpt2046_calibrator:calibrator|                          ; 282 (124)         ; 19 (19)      ; 0           ; 0            ; 0       ; 0         ; 0    ; 0            ; |cyclone2_lcd_ml_hw|touch_ml_scanpipe_top:pipeline|touch_capture_top:touch_path|xpt2046_calibrator:calibrator                                                                                                                        ; work         ;
+;       |touch_capture_top:touch_path|                              ; 1015 (0)          ; 373 (0)      ; 0           ; 0            ; 0       ; 0         ; 0    ; 0            ; |cyclone2_lcd_ml_hw|touch_ml_scanpipe_top:pipeline|touch_capture_top:touch_path                                                                                                                                                      ; work         ;
+;          |touch_frame_adapter:frame|                              ; 534 (534)         ; 216 (216)    ; 0           ; 0            ; 0       ; 0         ; 0    ; 0            ; |cyclone2_lcd_ml_hw|touch_ml_scanpipe_top:pipeline|touch_capture_top:touch_path|touch_frame_adapter:frame                                                                                                                            ; work         ;
+;          |xpt2046_calibrator:calibrator|                          ; 283 (125)         ; 19 (19)      ; 0           ; 0            ; 0       ; 0         ; 0    ; 0            ; |cyclone2_lcd_ml_hw|touch_ml_scanpipe_top:pipeline|touch_capture_top:touch_path|xpt2046_calibrator:calibrator                                                                                                                        ; work         ;
 ;             |lpm_mult:Mult0|                                      ; 79 (0)            ; 0 (0)        ; 0           ; 0            ; 0       ; 0         ; 0    ; 0            ; |cyclone2_lcd_ml_hw|touch_ml_scanpipe_top:pipeline|touch_capture_top:touch_path|xpt2046_calibrator:calibrator|lpm_mult:Mult0                                                                                                         ; work         ;
 ;                |multcore:mult_core|                               ; 79 (42)           ; 0 (0)        ; 0           ; 0            ; 0       ; 0         ; 0    ; 0            ; |cyclone2_lcd_ml_hw|touch_ml_scanpipe_top:pipeline|touch_capture_top:touch_path|xpt2046_calibrator:calibrator|lpm_mult:Mult0|multcore:mult_core                                                                                      ; work         ;
 ;                   |mpar_add:padder|                               ; 37 (0)            ; 0 (0)        ; 0           ; 0            ; 0       ; 0         ; 0    ; 0            ; |cyclone2_lcd_ml_hw|touch_ml_scanpipe_top:pipeline|touch_capture_top:touch_path|xpt2046_calibrator:calibrator|lpm_mult:Mult0|multcore:mult_core|mpar_add:padder                                                                      ; work         ;
@@ -1860,7 +1860,7 @@ Encoding Type:  One-Hot
 ; Inverted Register                                                                            ; Fan out ;
 +----------------------------------------------------------------------------------------------+---------+
 ; touch_ml_scanpipe_top:pipeline|touch_capture_top:touch_path|xpt2046_reader:reader|touch_cs_n ; 2       ;
-; joy_sync[0]                                                                                  ; 13      ;
+; joy_sync[0]                                                                                  ; 14      ;
 ; joy_sync[3]                                                                                  ; 8       ;
 ; joy_sync[2]                                                                                  ; 8       ;
 ; joy_sync[1]                                                                                  ; 8       ;
@@ -1868,7 +1868,7 @@ Encoding Type:  One-Hot
 ; irq_sync                                                                                     ; 18      ;
 ; joy_prev[2]                                                                                  ; 3       ;
 ; joy_prev[1]                                                                                  ; 3       ;
-; joy_prev[0]                                                                                  ; 7       ;
+; joy_prev[0]                                                                                  ; 8       ;
 ; joy_meta[0]                                                                                  ; 1       ;
 ; joy_meta[3]                                                                                  ; 1       ;
 ; joy_meta[2]                                                                                  ; 1       ;
@@ -2039,8 +2039,8 @@ Encoding Type:  One-Hot
 ; 9:1                ; 3 bits    ; 18 LEs        ; 6 LEs                ; 12 LEs                 ; No         ; |cyclone2_lcd_ml_hw|touch_ml_scanpipe_top:pipeline|ml_inference_scanpipe:ml_path|state                                                                                                                                       ;
 ; 9:1                ; 8 bits    ; 48 LEs        ; 16 LEs               ; 32 LEs                 ; No         ; |cyclone2_lcd_ml_hw|touch_ml_scanpipe_top:pipeline|ml_inference_scanpipe:ml_path|pixel_idx                                                                                                                                   ;
 ; 10:1               ; 5 bits    ; 30 LEs        ; 10 LEs               ; 20 LEs                 ; No         ; |cyclone2_lcd_ml_hw|touch_ml_scanpipe_top:pipeline|ml_inference_scanpipe:ml_path|neuron                                                                                                                                      ;
-; 12:1               ; 2 bits    ; 16 LEs        ; 16 LEs               ; 0 LEs                  ; No         ; |cyclone2_lcd_ml_hw|touch_ml_scanpipe_top:pipeline|touch_capture_top:touch_path|touch_frame_adapter:frame|mapped_y[2]                                                                                                        ;
-; 12:1               ; 2 bits    ; 16 LEs        ; 16 LEs               ; 0 LEs                  ; No         ; |cyclone2_lcd_ml_hw|touch_ml_scanpipe_top:pipeline|touch_capture_top:touch_path|touch_frame_adapter:frame|mapped_x[1]                                                                                                        ;
+; 12:1               ; 2 bits    ; 16 LEs        ; 16 LEs               ; 0 LEs                  ; No         ; |cyclone2_lcd_ml_hw|touch_ml_scanpipe_top:pipeline|touch_capture_top:touch_path|touch_frame_adapter:frame|mapped_x[2]                                                                                                        ;
+; 12:1               ; 2 bits    ; 16 LEs        ; 16 LEs               ; 0 LEs                  ; No         ; |cyclone2_lcd_ml_hw|touch_ml_scanpipe_top:pipeline|touch_capture_top:touch_path|touch_frame_adapter:frame|mapped_y[1]                                                                                                        ;
 ; 12:1               ; 3 bits    ; 24 LEs        ; 9 LEs                ; 15 LEs                 ; No         ; |cyclone2_lcd_ml_hw|touch_target_test:target_test|Selector6                                                                                                                                                                  ;
 ; 14:1               ; 2 bits    ; 18 LEs        ; 4 LEs                ; 14 LEs                 ; No         ; |cyclone2_lcd_ml_hw|touch_target_test:target_test|Selector2                                                                                                                                                                  ;
 ; 14:1               ; 2 bits    ; 18 LEs        ; 6 LEs                ; 12 LEs                 ; No         ; |cyclone2_lcd_ml_hw|touch_ml_scanpipe_top:pipeline|touch_capture_top:touch_path|xpt2046_reader:reader|Selector98                                                                                                             ;
@@ -3005,7 +3005,7 @@ Note: In order to hide this table in the UI and the text report file, please set
 +------------------+--------------+
 ; Partition Name   ; Elapsed Time ;
 +------------------+--------------+
-; Top              ; 00:00:22     ;
+; Top              ; 00:00:25     ;
 ; sld_hub:auto_hub ; 00:00:00     ;
 +------------------+--------------+
 
@@ -3016,7 +3016,7 @@ Note: In order to hide this table in the UI and the text report file, please set
 Info: *******************************************************************
 Info: Running Quartus II 64-Bit Analysis & Synthesis
     Info: Version 13.0.1 Build 232 06/12/2013 Service Pack 1 SJ Web Edition
-    Info: Processing started: Fri Dec 11 17:48:49 2026
+    Info: Processing started: Fri Dec 11 18:58:49 2026
 Info: Command: quartus_map --read_settings_files=on --write_settings_files=off cyclone2_lcd_ml_hw -c cyclone2_lcd_ml_hw
 Info (20032): Parallel compilation is enabled and will use up to 2 processors
 Info (12021): Found 1 design units, including 1 entities, in source file cyclone2_lcd_ml_hw.sv
@@ -3321,18 +3321,18 @@ Info (16010): Generating hard_block partition "hard_block:auto_generated_inst"
 Warning (21074): Design contains 2 input pin(s) that do not drive logic
     Warning (15610): No output dependent on input pin "fx2_flaga"
     Warning (15610): No output dependent on input pin "fx2_flagb"
-Info (21057): Implemented 5216 device resources after synthesis - the final resource count might be different
+Info (21057): Implemented 5220 device resources after synthesis - the final resource count might be different
     Info (21058): Implemented 14 input pins
     Info (21059): Implemented 19 output pins
     Info (21060): Implemented 32 bidirectional pins
-    Info (21061): Implemented 5021 logic cells
+    Info (21061): Implemented 5025 logic cells
     Info (21064): Implemented 124 RAM segments
     Info (21062): Implemented 5 DSP elements
 Info: Quartus II 64-Bit Analysis & Synthesis was successful. 0 errors, 43 warnings
-    Info: Peak virtual memory: 4690 megabytes
-    Info: Processing ended: Fri Dec 11 17:49:20 2026
-    Info: Elapsed time: 00:00:31
-    Info: Total CPU time (on all processors): 00:00:26
+    Info: Peak virtual memory: 4694 megabytes
+    Info: Processing ended: Fri Dec 11 18:59:24 2026
+    Info: Elapsed time: 00:00:35
+    Info: Total CPU time (on all processors): 00:00:28
 
 
 +------------------------------------------+
