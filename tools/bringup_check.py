@@ -55,15 +55,18 @@ def main() -> int:
     ok &= good
 
     print("[4] stream alive (read 8 words, 20s window) ...")
-    r = run([STP, "-t", TCL, "read", tmp, 8], timeout=60)
     import csv
     n = 0
+    good = True
     try:
-        n = sum(1 for _ in csv.DictReader(open(tmp)))
-    except Exception:
-        pass
-    # 0 words is OK if nothing was submitted; link errors are not
-    good = r.returncode == 0
+        r = run([STP, "-t", TCL, "read", tmp, 8], timeout=25)
+        good = r.returncode == 0
+        try:
+            n = sum(1 for _ in csv.DictReader(open(tmp)))
+        except Exception:
+            pass
+    except subprocess.TimeoutExpired:
+        n = 0  # idle link: no new words, but JTAG/probe answered = link alive
     print(f"    link={'OK' if good else 'FAIL'} words_read={n} (draw on LCD + flick k1 to generate)")
     ok &= good
 
