@@ -124,7 +124,7 @@ module pc_stream_link #(parameter integer PACKETS_ENABLE = 1) (
     // the 108-word mirror + 12-word result packets. (0,0) garbage samples are
     // dropped.
     assign p_wr    = point_valid && !p_full && ({point_y, point_x} != last_pt)
-                    && ({point_y, point_x} != 18'd0) && (since_tx >= 16'd128);
+                    && ({point_y, point_x} != 18'd0) && (since_tx >= 16'd512);
     assign p_q     = p_buf[rd_ptr];
     always_ff @(posedge clk or negedge reset_n) begin
         if (!reset_n) begin
@@ -132,7 +132,7 @@ module pc_stream_link #(parameter integer PACKETS_ENABLE = 1) (
             since_tx <= 16'd0;
         end else begin
             if (p_wr) begin p_buf[wr_ptr] <= {point_y, point_x}; wr_ptr <= wr_ptr + 2'd1; last_pt <= {point_y, point_x}; end
-            if (point_valid && since_tx < 16'd128) since_tx <= since_tx + 16'd1;
+            if (point_valid && since_tx < 16'd512) since_tx <= since_tx + 16'd1;
             if (p_rd) begin since_tx <= 16'd0; rd_ptr <= rd_ptr + 2'd1; end
             case ({p_wr, p_rd})
                 2'b10: p_cnt <= p_cnt + 3'd1;
