@@ -17,7 +17,7 @@ module cyclone2_lcd_ml_hw #(
     parameter integer DIAGNOSTIC_BATCHES = HOLD_COMPARISON_MODE?3:65535,
     parameter integer DIAGNOSTIC_INTERVAL_CYCLES = HOLD_COMPARISON_MODE?1000000:1, // 200ms at5MHz in hold mode
     parameter integer TOUCH_DEBUG_MODE = 0, // production default; tb overrides for debug-LED checks
-    parameter integer FX2_ENABLE = 1, // FX2 slave-FIFO bulk channel on H2 runs in parallel with the JTAG stream
+    parameter integer FX2_ENABLE = 0, // optional FX2 bulk channel on H2 (set 1 to move mirror+result there; JTAG then carries points+control only)
     parameter integer PC_STREAM_ENABLE = 1, // 1: JTAG source-probe stream to PC over USB-Blaster (no Nios, no FX2)
     // JTAG touch recorder (~900 LC): off in the production image so the FX2 link
     // fits the EP2C5 budget; enable only for debug builds without FX2.
