@@ -113,29 +113,27 @@ module pc_stream_link #(parameter integer PACKETS_ENABLE = 1) (
     logic [1:0]  wr_ptr, rd_ptr;
     logic [2:0]  p_cnt;
     logic [17:0] last_pt;   // last RECEIVED point (dedupe)
-    logic [17:0] last_tx;   // last SENT point (spatial decimation)
     logic [15:0] since_tx;   // samples since last sent point (rate throttle)
-    wire [8:0] dx = (point_x > last_tx[8:0]) ? (point_x - last_tx[8:0]) : (last_tx[8:0] - point_x);
-    wire [8:0] dy = (point_y > last_tx[17:9]) ? (point_y - last_tx[17:9]) : (last_tx[17:9] - point_y);
     assign p_empty = (p_cnt == 3'd0);
     assign p_full  = (p_cnt >= 3'd2);
-    // dedupe + spatial + RATE decimation: resting-pen ADC jitter swings ~8-11 px
-    // Manhattan, so a pure >4 px spatial filter still floods the 4-deep FIFO and
-    // starves real stroke points (GUI showed only a dot). Sample rate is ~20 kHz;
-    // cap the stream at ~10 points/s (2048 samples) unless the pen jumped > 24 px
-    // (fast flick -> send immediately). ~30 words/s leaves JTAG headroom for the
-    // 108-word mirror + 12-word result packets.
+    // dedupe + zero-filter + RATE decimation: a resting pen oscillates between
+    // clusters ~25-50 px apart, so ANY spatial threshold is defeated and the
+    // 4-deep FIFO overflows, dropping real stroke points (GUI showed only a dot).
+    // Rate-limit only: at ~10 kHz sample rate, 512 samples = ~20 points/s
+    // (~60 words/s) which the host-acked JTAG link sustains with headroom for
+    // the 108-word mirror + 12-word result packets. (0,0) garbage samples are
+    // dropped.
     assign p_wr    = point_valid && !p_full && ({point_y, point_x} != last_pt)
-                    && (dx + dy > 9'd24 || since_tx >= 16'd2048);
+                    && ({point_y, point_x} != 18'd0) && (since_tx >= 16'd512);
     assign p_q     = p_buf[rd_ptr];
     always_ff @(posedge clk or negedge reset_n) begin
         if (!reset_n) begin
-            wr_ptr <= 2'd0; rd_ptr <= 2'd0; p_cnt <= 3'd0; last_pt <= 18'h3FFFF; last_tx <= 18'h3FFFF;
+            wr_ptr <= 2'd0; rd_ptr <= 2'd0; p_cnt <= 3'd0; last_pt <= 18'h3FFFF;
             since_tx <= 16'd0;
         end else begin
             if (p_wr) begin p_buf[wr_ptr] <= {point_y, point_x}; wr_ptr <= wr_ptr + 2'd1; last_pt <= {point_y, point_x}; end
-            if (point_valid && since_tx < 16'd2048) since_tx <= since_tx + 16'd1;
-            if (p_rd) begin last_tx <= p_q; since_tx <= 16'd0; rd_ptr <= rd_ptr + 2'd1; end
+            if (point_valid && since_tx < 16'd512) since_tx <= since_tx + 16'd1;
+            if (p_rd) begin since_tx <= 16'd0; rd_ptr <= rd_ptr + 2'd1; end
             case ({p_wr, p_rd})
                 2'b10: p_cnt <= p_cnt + 3'd1;
                 2'b01: p_cnt <= p_cnt - 3'd1;

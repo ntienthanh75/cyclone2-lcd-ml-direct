@@ -158,7 +158,8 @@ def poller(q: queue.Queue, stop: threading.Event):
             buf = buf[i:]
             for p in packets:
                 if p["type"] == "point":
-                    log(f"RX point  x={p['x']} y={p['y']}")
+                    if p["x"] or p["y"]:  # drop (0,0) garbage samples
+                        log(f"RX point  x={p['x']} y={p['y']}")
                 elif p["type"] == "mirror":
                     log(f"RX mirror session=0x{p['session']:04X} cells={sum(1 for v in p['pixels'] if v)}")
                 elif p["type"] == "result":
@@ -277,6 +278,8 @@ def main() -> int:
                 p = q.get_nowait()
                 t = p["type"]
                 if t == "point":
+                    if not (p["x"] or p["y"]):
+                        continue  # drop (0,0) garbage samples
                     s = SCALE
                     live.create_rectangle(p["x"] * s - 2 * s, p["y"] * s - 2 * s,
                                           p["x"] * s + 3 * s, p["y"] * s + 3 * s,
@@ -302,15 +305,14 @@ def main() -> int:
                     # full-res live stroke collected from point packets (kept after submit)
                     (fdir / f"full{sess:04X}.txt").write_text(
                         "".join(f"{v:X}" for row in state["bmp"] for v in row) + "\n")
-                    # if no live points arrived this session, upscale the 14x14 mirror
-                    # onto the big canvas so the GUI still mirrors the LCD
-                    if not any(any(row) for row in state["bmp"]):
-                        s = W_PX / N
-                        for r in range(N):
-                            for c in range(N):
-                                if p["pixels"][r * N + c]:
-                                    live.create_rectangle(c * s, r * s, (c + 1) * s, (r + 1) * s,
-                                                          fill="#999", outline="")
+                    # always stamp the upscaled 14x14 mirror onto the big canvas so
+                    # the GUI always shows the submitted image like the LCD
+                    s = W_PX / N
+                    for r in range(N):
+                        for c in range(N):
+                            if p["pixels"][r * N + c]:
+                                live.create_rectangle(c * s, r * s, (c + 1) * s, (r + 1) * s,
+                                                      fill="#bbb", outline="")
                     # PC-side filter: full-res 320x240 bitmap -> 14x14 area-average
                     pc_frame = downsample_1414(state["bmp"])
                     (fdir / f"pc{sess:04X}.txt").write_text("".join(f"{v:X}" for v in pc_frame) + "\n")
