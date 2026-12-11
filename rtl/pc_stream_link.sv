@@ -12,7 +12,7 @@
 //           cycles_lo, cycles_hi, 0x3CC3, 3x 0x0000 pad -> 12 words
 //   (host->FPGA commands via the source port are not needed; finish/clear come
 //    from the joystick)
-module pc_stream_link (
+module pc_stream_link #(parameter integer PACKETS_ENABLE = 1) (
     input  logic        clk,
     input  logic        reset_n,
     // pipeline taps (same as the FX2 link)
@@ -48,7 +48,7 @@ module pc_stream_link (
     // frame capture RAM (196 x 4 bits) and session bookkeeping
     logic [3:0] frame_ram [0:195];
     always_ff @(posedge clk) begin
-        if (input_frame_valid)
+        if (PACKETS_ENABLE && input_frame_valid)
             frame_ram[input_pixel_index] <= input_pixel;
     end
 
@@ -111,7 +111,7 @@ module pc_stream_link (
     logic [1:0]  wr_ptr, rd_ptr;
     logic [2:0]  p_cnt;
     assign p_empty = (p_cnt == 3'd0);
-    assign p_full  = (p_cnt == 3'd4);
+    assign p_full  = (p_cnt >= 3'd2);
     assign p_wr    = point_valid && !p_full;
     assign p_q     = p_buf[rd_ptr];
     always_ff @(posedge clk or negedge reset_n) begin
@@ -193,11 +193,11 @@ module pc_stream_link (
             res_done_p <= 1'b0; mirror_done_p <= 1'b0; p_rd <= 1'b0;
             case (st)
                 ST_IDLE: begin
-                    if (res_latch && !res_done_p) begin
+                    if (PACKETS_ENABLE && res_latch && !res_done_p) begin
                         pkt <= PKT_RESULT; total <= 8'd12; count <= 8'd0;
                         word_q <= 16'hC33C; seq <= seq + 16'd1;
                         st <= ST_SEND;
-                    end else if (mirror_pending && frame_done && !mirror_done_p) begin
+                    end else if (PACKETS_ENABLE && mirror_pending && frame_done && !mirror_done_p) begin
                         pkt <= PKT_MIRROR; total <= 8'd108; count <= 8'd0;
                         pix_ptr <= 8'd0;
                         word_q <= 16'h5AA5; seq <= seq + 16'd1;

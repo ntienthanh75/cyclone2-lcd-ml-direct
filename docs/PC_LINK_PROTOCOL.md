@@ -63,3 +63,17 @@ Only ONE `quartus_stp` may hold the cable at a time (kill leftovers with
 JTAG programming is volatile: after every board power cycle, reprogram with
 `quartus_pgm -c "USB-Blaster [USB-0]" -m jtag -o "p;rtl/output_files_hw/cyclone2_lcd_ml_hw.sof"`
 (or the GUI **Reprogram FPGA** button).
+
+## Dual-channel architecture (FX2_ENABLE=1)
+
+Purpose: two independent PC<->board channels, no conflict (separate cables/drivers):
+
+- **JTAG / USB-Blaster** = control + low-latency channel: live point packets
+  (0x5150,x,y), ACK flow control, soft reset (write 0xFFFF). Always present.
+- **FX2 slave FIFO (header H2)** = bulk data channel: mirror (108w) + result
+  (12w) packets at USB2 speed, for full-frame archival / PC-side full-res ML.
+
+When `FX2_ENABLE=1`, `pc_stream_link` runs with `PACKETS_ENABLE=0` (points +
+control only on JTAG) so both fit in the EP2C5 (4408/4608 LE, 96%). The FX2
+pins are the H2 header; without FX2, JTAG alone carries everything
+(`FX2_ENABLE=0` -> `PACKETS_ENABLE=1`).

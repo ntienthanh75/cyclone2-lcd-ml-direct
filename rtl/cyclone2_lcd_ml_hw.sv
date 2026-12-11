@@ -17,7 +17,7 @@ module cyclone2_lcd_ml_hw #(
     parameter integer DIAGNOSTIC_BATCHES = HOLD_COMPARISON_MODE?3:65535,
     parameter integer DIAGNOSTIC_INTERVAL_CYCLES = HOLD_COMPARISON_MODE?1000000:1, // 200ms at5MHz in hold mode
     parameter integer TOUCH_DEBUG_MODE = 0, // production default; tb overrides for debug-LED checks
-    parameter integer FX2_ENABLE = 0, // optional faster FX2 slave-FIFO link on H2 (off by default; PC link is the JTAG stream below)
+    parameter integer FX2_ENABLE = 1, // FX2 slave-FIFO bulk channel on H2 runs in parallel with the JTAG stream
     parameter integer PC_STREAM_ENABLE = 1, // 1: JTAG source-probe stream to PC over USB-Blaster (no Nios, no FX2)
     // JTAG touch recorder (~900 LC): off in the production image so the FX2 link
     // fits the EP2C5 budget; enable only for debug builds without FX2.
@@ -342,7 +342,8 @@ module cyclone2_lcd_ml_hw #(
             .instance_id("STRM"), .source_initial_value("0"),
             .sld_auto_instance_index("YES"), .enable_metastability("NO")) strm_transport (
             .probe(strm_probe), .source(strm_ack), .source_clk(proc_clk), .source_ena(1'b1));
-        pc_stream_link stream_link (
+        // FX2 on: JTAG carries live points + control only (bulk mirror/result via FX2)
+        pc_stream_link #(.PACKETS_ENABLE(FX2_ENABLE ? 0 : 1)) stream_link (
             .clk(proc_clk), .reset_n(pipeline_reset_n),
             .stream_start(start_stream), .stream_done(stream_done),
             .input_frame_valid(input_frame_valid),
