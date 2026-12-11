@@ -68,9 +68,27 @@ def log(msg: str):
 
 
 def capture_once(out: Path) -> list:
+    """Read up to WORDS words from the STRM probe.
+
+    quartus_stp blocks until WORDS words are sampled, so an idle link hits the
+    subprocess timeout -- that is benign (link alive, no new data). The TCL
+    exports the CSV only when acquisition completes, so on timeout we parse
+    the CSV only if it was freshly written during this call.
+    """
+    if out.exists():
+        out.unlink()
     cmd = [str(STP), "-t", str(ROOT / "tools" / "pc_stream.tcl"), "read", str(out), str(WORDS)]
-    res = subprocess.run(cmd, cwd=ROOT, stdout=subprocess.PIPE,
-                         stderr=subprocess.STDOUT, text=True, timeout=120)
+    try:
+        res = subprocess.run(cmd, cwd=ROOT, stdout=subprocess.PIPE,
+                             stderr=subprocess.STDOUT, text=True, timeout=20)
+    except subprocess.TimeoutExpired:
+        if out.exists():
+            try:
+                with open(out, newline="") as fh:
+                    return [int(r["word"], 16) for r in csv.DictReader(fh)]
+            except Exception:
+                pass
+        return []
     if res.returncode != 0:
         log("capture failed: " + " | ".join(res.stdout[-300:].splitlines()))
         raise RuntimeError(res.stdout[-300:] or "quartus_stp failed")
@@ -120,7 +138,8 @@ def poller(q: queue.Queue, stop: threading.Event):
     while not stop.is_set():
         try:
             words = capture_once(tmp)
-            log("RX words: " + " ".join(f"{w:04X}" for w in words[:12]) + (" ..." if len(words) > 12 else ""))
+            if not words:
+                continue  # idle link (timeout, no new words)
             buf += words
             packets = []
             i = 0
@@ -206,6 +225,7 @@ def main() -> int:
 
     def do_clear():
         live.delete("all"); frame_cv.delete("all")
+        state["bmp"] = [[0] * 320 for _ in range(240)]
 
     def do_label():
         t = true_ent.get().strip()
@@ -217,6 +237,9 @@ def main() -> int:
                 DATASET.mkdir(exist_ok=True)
                 dst = DATASET / f"{t}_s{sess:04X}.txt"
                 dst.write_text(src.read_text())
+                full = fdir / f"full{sess:04X}.txt"
+                if full.exists():
+                    (DATASET / f"{t}_full{sess:04X}.txt").write_text(full.read_text())
                 log(f"labeled session {sess} as {t} -> {dst}")
                 hist.item(str(sess), values=(f"0x{sess:04X}", hist.item(str(sess), 'values')[1],
                                              *hist.item(str(sess), 'values')[2:4], t,
@@ -266,15 +289,28 @@ def main() -> int:
                                     state["bmp"][y + dy][x + dx] = 1
                 elif t == "mirror":
                     sess = p["session"]
+                    if state["last_sess"] is not None and sess < state["last_sess"]:
+                        # FPGA rebooted (reprogram/soft reset): session seq restarted
+                        state["seen_mirror"].clear(); state["seen_result"].clear()
                     if sess in state["seen_mirror"]:
                         continue
                     state["seen_mirror"].add(sess)
                     state["last_sess"] = sess
-                    live.delete("all")
-                    state["bmp"] = [[0] * 320 for _ in range(240)]
                     draw_frame(p["pixels"])
                     fdir = Path("D:/fpga/gui_frames"); fdir.mkdir(exist_ok=True)
                     (fdir / f"s{sess:04X}.txt").write_text("".join(f"{v:X}" for v in p["pixels"]) + "\n")
+                    # full-res live stroke collected from point packets (kept after submit)
+                    (fdir / f"full{sess:04X}.txt").write_text(
+                        "".join(f"{v:X}" for row in state["bmp"] for v in row) + "\n")
+                    # if no live points arrived this session, upscale the 14x14 mirror
+                    # onto the big canvas so the GUI still mirrors the LCD
+                    if not any(any(row) for row in state["bmp"]):
+                        s = W_PX / N
+                        for r in range(N):
+                            for c in range(N):
+                                if p["pixels"][r * N + c]:
+                                    live.create_rectangle(c * s, r * s, (c + 1) * s, (r + 1) * s,
+                                                          fill="#999", outline="")
                     # PC-side filter: full-res 320x240 bitmap -> 14x14 area-average
                     pc_frame = downsample_1414(state["bmp"])
                     (fdir / f"pc{sess:04X}.txt").write_text("".join(f"{v:X}" for v in pc_frame) + "\n")
@@ -285,6 +321,8 @@ def main() -> int:
                     log(f"mirror session=0x{sess:04X} cells={sum(1 for v in p['pixels'] if v)}")
                 elif t == "result":
                     sess = p["session"]
+                    if state["last_sess"] is not None and sess < state["last_sess"]:
+                        state["seen_mirror"].clear(); state["seen_result"].clear()
                     if sess in state["seen_result"]:
                         continue
                     state["seen_result"].add(sess)
@@ -300,7 +338,11 @@ def main() -> int:
                         d, c, m, _ = predict_int(fr, w1, b1, w2, b2)
                         pcpred.config(text=f"PC model: digit={d} conf={c} margin={m}")
                 elif t == "joy":
-                    logbox.insert(tk.END, "joystick k%d pressed\n" % (p["ch"] + 1)); logbox.see(tk.END)
+                    logbox.insert(tk.END, "joystick k%d %s\n" % (p["ch"] + 1, "pressed" if p["pressed"] else "released"))
+                    logbox.see(tk.END)
+                    if p["pressed"] and p["ch"] in (1, 2):  # k2/k3 clear the LCD -> sync GUI
+                        live.delete("all"); frame_cv.delete("all")
+                        state["bmp"] = [[0] * 320 for _ in range(240)]
                 elif t == "error":
                     logbox.insert(tk.END, "capture error (retrying): " + p["msg"][:100] + "\n")
                     logbox.see(tk.END)
