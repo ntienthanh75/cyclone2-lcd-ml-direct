@@ -1,11 +1,11 @@
 <sld_project_info>
   <project>
-    <hash md5_digest_80b="fe54bc2140cb1478db03"/>
+    <hash md5_digest_80b="7c276363d669cc3a059a"/>
   </project>
   <file_info>
     <file device="EP2C5T144C8" path="cyclone2_lcd_ml_hw.sof" usercode="0xFFFFFFFF"/>
   </file_info>
-  <hub_info hub_ir_width="5" ir_width="4" node_addr_width="2" node_count="2"/>
+  <hub_info hub_ir_width="4" ir_width="4" node_addr_width="1" node_count="1"/>
   <node_info>
     <node hpath="altsource_probe:pc_stream.strm_transport" instance_id="0" mfg_id="110" node_id="9" sld_node_info="0x486E00" version="0">
       <parameters>
@@ -94,78 +94,6 @@
         <port name="jtag.bp.pc_stream.strm_transport_ir_out_2_"/>
         <port name="jtag.bp.pc_stream.strm_transport_ir_out_3_"/>
         <port name="jtag.bp.pc_stream.strm_transport_tdo"/>
-      </outputs>
-    </node>
-    <node hpath="altsource_probe:pc_stream.dbg_transport" instance_id="1" mfg_id="110" node_id="9" sld_node_info="0x486E01" version="0">
-      <parameters>
-        <parameter name="lpm_type" type="string" value="altsource_probe"/>
-        <parameter name="lpm_hint" type="string" value="UNUSED"/>
-        <parameter name="sld_auto_instance_index" type="string" value="YES"/>
-        <parameter name="sld_instance_index" type="dec" value="0"/>
-        <parameter name="SLD_NODE_INFO" type="dec" value="4746752"/>
-        <parameter name="sld_ir_width" type="dec" value="4"/>
-        <parameter name="instance_id" type="string" value="DBG"/>
-        <parameter name="probe_width" type="dec" value="32"/>
-        <parameter name="source_width" type="dec" value="0"/>
-        <parameter name="source_initial_value" type="string" value="0"/>
-        <parameter name="enable_metastability" type="string" value="NO"/>
-      </parameters>
-      <inputs>
-        <port name="probe[0]" source="pc_stream_link:pc_stream.stream_link|dbg[0]"/>
-        <port name="probe[1]" source="pc_stream_link:pc_stream.stream_link|dbg[1]"/>
-        <port name="probe[2]" source="pc_stream_link:pc_stream.stream_link|dbg[2]"/>
-        <port name="probe[3]" source="pc_stream_link:pc_stream.stream_link|dbg[3]"/>
-        <port name="probe[4]" source="pc_stream_link:pc_stream.stream_link|dbg[4]"/>
-        <port name="probe[5]" source="pc_stream_link:pc_stream.stream_link|dbg[5]"/>
-        <port name="probe[6]" source="pc_stream_link:pc_stream.stream_link|dbg[6]"/>
-        <port name="probe[7]" source="pc_stream_link:pc_stream.stream_link|dbg[7]"/>
-        <port name="probe[8]" source="pc_stream_link:pc_stream.stream_link|dbg[8]"/>
-        <port name="probe[9]" source="pc_stream_link:pc_stream.stream_link|dbg[9]"/>
-        <port name="probe[10]" source="pc_stream_link:pc_stream.stream_link|dbg[10]"/>
-        <port name="probe[11]" source="pc_stream_link:pc_stream.stream_link|dbg[11]"/>
-        <port name="probe[12]" source="pc_stream_link:pc_stream.stream_link|dbg[12]"/>
-        <port name="probe[13]" source="pc_stream_link:pc_stream.stream_link|dbg[13]"/>
-        <port name="probe[14]" source="pc_stream_link:pc_stream.stream_link|dbg[14]"/>
-        <port name="probe[15]" source="pc_stream_link:pc_stream.stream_link|dbg[15]"/>
-        <port name="probe[16]" source="pc_stream_link:pc_stream.stream_link|dbg[16]"/>
-        <port name="probe[17]" source="pc_stream_link:pc_stream.stream_link|dbg[17]"/>
-        <port name="probe[18]" source="pc_stream_link:pc_stream.stream_link|dbg[18]"/>
-        <port name="probe[19]" source="pc_stream_link:pc_stream.stream_link|dbg[19]"/>
-        <port name="probe[20]" source="pc_stream_link:pc_stream.stream_link|dbg[20]"/>
-        <port name="probe[21]" source="pc_stream_link:pc_stream.stream_link|dbg[21]"/>
-        <port name="probe[22]" source="pc_stream_link:pc_stream.stream_link|dbg[22]"/>
-        <port name="probe[23]" source="pc_stream_link:pc_stream.stream_link|dbg[23]"/>
-        <port name="probe[24]" source="pc_stream_link:pc_stream.stream_link|dbg[24]"/>
-        <port name="probe[25]" source="pipeline_reset_n"/>
-        <port name="probe[26]" source="shutdown_latched"/>
-        <port name="probe[27]" source="press_sync"/>
-        <port name="probe[28]" source="joy_sync[0]"/>
-        <port name="probe[29]" source="joy_sync[1]"/>
-        <port name="probe[30]" source="joy_sync[2]"/>
-        <port name="probe[31]" source="joy_sync[3]"/>
-        <port name="jtag.bp.pc_stream.dbg_transport_raw_tck" source="jtag.bp.pc_stream.dbg_transport_raw_tck"/>
-        <port name="jtag.bp.pc_stream.dbg_transport_tdi" source="jtag.bp.pc_stream.dbg_transport_tdi"/>
-        <port name="jtag.bp.pc_stream.dbg_transport_usr1" source="jtag.bp.pc_stream.dbg_transport_usr1"/>
-        <port name="jtag.bp.pc_stream.dbg_transport_jtag_state_cdr" source="jtag.bp.pc_stream.dbg_transport_jtag_state_cdr"/>
-        <port name="jtag.bp.pc_stream.dbg_transport_jtag_state_sdr" source="jtag.bp.pc_stream.dbg_transport_jtag_state_sdr"/>
-        <port name="jtag.bp.pc_stream.dbg_transport_jtag_state_e1dr" source="jtag.bp.pc_stream.dbg_transport_jtag_state_e1dr"/>
-        <port name="jtag.bp.pc_stream.dbg_transport_jtag_state_udr" source="jtag.bp.pc_stream.dbg_transport_jtag_state_udr"/>
-        <port name="jtag.bp.pc_stream.dbg_transport_jtag_state_cir" source="jtag.bp.pc_stream.dbg_transport_jtag_state_cir"/>
-        <port name="jtag.bp.pc_stream.dbg_transport_jtag_state_uir" source="jtag.bp.pc_stream.dbg_transport_jtag_state_uir"/>
-        <port name="jtag.bp.pc_stream.dbg_transport_jtag_state_tlr" source="jtag.bp.pc_stream.dbg_transport_jtag_state_tlr"/>
-        <port name="jtag.bp.pc_stream.dbg_transport_clrn" source="jtag.bp.pc_stream.dbg_transport_clrn"/>
-        <port name="jtag.bp.pc_stream.dbg_transport_ena" source="jtag.bp.pc_stream.dbg_transport_ena"/>
-        <port name="jtag.bp.pc_stream.dbg_transport_ir_in_0_" source="jtag.bp.pc_stream.dbg_transport_ir_in_0_"/>
-        <port name="jtag.bp.pc_stream.dbg_transport_ir_in_1_" source="jtag.bp.pc_stream.dbg_transport_ir_in_1_"/>
-        <port name="jtag.bp.pc_stream.dbg_transport_ir_in_2_" source="jtag.bp.pc_stream.dbg_transport_ir_in_2_"/>
-        <port name="jtag.bp.pc_stream.dbg_transport_ir_in_3_" source="jtag.bp.pc_stream.dbg_transport_ir_in_3_"/>
-      </inputs>
-      <outputs>
-        <port name="jtag.bp.pc_stream.dbg_transport_ir_out_0_"/>
-        <port name="jtag.bp.pc_stream.dbg_transport_ir_out_1_"/>
-        <port name="jtag.bp.pc_stream.dbg_transport_ir_out_2_"/>
-        <port name="jtag.bp.pc_stream.dbg_transport_ir_out_3_"/>
-        <port name="jtag.bp.pc_stream.dbg_transport_tdo"/>
       </outputs>
     </node>
   </node_info>

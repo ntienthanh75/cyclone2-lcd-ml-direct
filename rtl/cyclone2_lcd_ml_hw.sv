@@ -330,9 +330,6 @@ module cyclone2_lcd_ml_hw #(
             .instance_id("STRM"), .source_initial_value("0"),
             .sld_auto_instance_index("YES"), .enable_metastability("NO")) strm_transport (
             .probe(strm_probe), .source(strm_ack), .source_clk(proc_clk), .source_ena(1'b1));
-        // Debug probe DBG (32-bit, read-only): {joy_sync[3:0], press_sync,
-        //   shutdown_latched, pipeline_reset_n, stream_link.dbg[27:0]}
-        logic [31:0] dbg_link;
         pc_stream_link stream_link (
             .clk(proc_clk), .reset_n(pipeline_reset_n),
             .stream_start(start_stream), .stream_done(stream_done),
@@ -341,14 +338,9 @@ module cyclone2_lcd_ml_hw #(
             .result_valid(result_valid), .result_accepted(result_accepted),
             .result_digit(result_digit), .result_confidence(result_confidence),
             .result_margin(result_margin), .result_cycles(result_cycles),
-            .probe_word(strm_probe), .ack_src(strm_ack),
-            .dbg(dbg_link)
+            .point_valid(point_valid), .point_x(point_x), .point_y(point_y),
+            .probe_word(strm_probe), .ack_src(strm_ack)
         );
-        altsource_probe #(.probe_width(32), .source_width(0),
-            .instance_id("DBG"), .sld_auto_instance_index("YES"),
-            .enable_metastability("NO")) dbg_transport (
-            .probe({joy_sync, press_sync, shutdown_latched,
-                    pipeline_reset_n, dbg_link[24:0]}));
     end endgenerate
 
     // LED status protocol, all active-low:

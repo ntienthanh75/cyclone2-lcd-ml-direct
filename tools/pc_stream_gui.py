@@ -57,6 +57,9 @@ def capture_once(out: Path) -> list:
         return [int(r["word"], 16) for r in csv.DictReader(fh)]
 
 
+POINT_MARKER = 0x5150
+
+
 def split_packets(words: list) -> list:
     packets, i = [], 0
     while i < len(words):
@@ -65,6 +68,9 @@ def split_packets(words: list) -> list:
             packets.append(decode_packet(words[i:i + MIRROR_WORDS])); i += MIRROR_WORDS
         elif w == RESULT_MARKER and i + RESULT_WORDS <= len(words):
             packets.append(decode_packet(words[i:i + RESULT_WORDS])); i += RESULT_WORDS
+        elif w == POINT_MARKER and i + 3 <= len(words):
+            packets.append({"type": "point", "x": words[i + 1] & 0x1FF, "y": words[i + 2] & 0x1FF})
+            i += 3
         else:
             i += 1
     return packets
@@ -85,9 +91,15 @@ def poller(q: queue.Queue, stop: threading.Event):
 def main() -> int:
     root = tk.Tk()
     root.title("FPGA LCD -> PC (USB-Blaster JTAG stream)")
-    canvas = tk.Canvas(root, width=W_PX, height=H_PX, bg="white",
-                       highlightthickness=1, highlightbackground="#888")
-    canvas.pack(padx=8, pady=8)
+    live = tk.Canvas(root, width=W_PX, height=H_PX, bg="white",
+                     highlightthickness=1, highlightbackground="#888")
+    live.pack(padx=8, pady=8)
+    tk.Label(root, text="LIVE stroke (raw touch points, 320x240)").pack()
+    frame_cv = tk.Canvas(root, width=W_PX // 2, height=H_PX // 2, bg="white",
+                         highlightthickness=1, highlightbackground="#888")
+    frame_cv.pack(padx=8, pady=8)
+    tk.Label(root, text="ML frame (14x14 downsample)").pack()
+    canvas = frame_cv
     info = tk.Label(root, text="waiting for a drawing... (draw on LCD, flick joystick k1)",
                     font=("Consolas", 12))
     info.pack(pady=(0, 8))
@@ -113,7 +125,7 @@ def main() -> int:
         # render the 14x14 frame at the LCD's 320x240 aspect: cell k spans
         # the same pixel range as touch_frame_adapter's map_x/map_y thresholds
         canvas.delete("all")
-        cw, ch = W_PX / N, H_PX / N
+        cw, ch = (W_PX // 2) / N, (H_PX // 2) / N
         for r in range(N):
             for c in range(N):
                 v = pixels[r * N + c]
@@ -122,15 +134,24 @@ def main() -> int:
                     canvas.create_rectangle(c * cw, r * ch, (c + 1) * cw, (r + 1) * ch,
                                             fill=f"#{shade:02x}{shade:02x}{shade:02x}", outline="")
 
+    def draw_point(x, y):
+        # same 5x5 mark the LCD writer draws per touch point
+        s = SCALE
+        live.create_rectangle(x * s - 2 * s, y * s - 2 * s, x * s + 3 * s, y * s + 3 * s,
+                              fill="black", outline="")
+
     def pump():
         try:
             while True:
                 p = q.get_nowait()
-                if p["type"] == "mirror":
+                if p["type"] == "point":
+                    draw_point(p["x"], p["y"])
+                elif p["type"] == "mirror":
                     sess = p["session"]
                     if sess in seen:
                         continue
                     seen.add(sess)
+                    live.delete("all")  # new submit = fresh stroke on LCD too
                     draw_frame(p["pixels"])
                     info.config(text=f"session 0x{sess:04X} - frame captured from FPGA")
                     log(f"mirror session=0x{sess:04X} pixels={sum(1 for v in p['pixels'] if v)}")

@@ -27,6 +27,10 @@ module pc_stream_link (
     input  logic [7:0]  result_confidence,
     input  logic [15:0] result_margin,
     input  logic [31:0] result_cycles,
+    // raw touch points for the live 320x240 PC view (point packet 0x5150,x,y)
+    input  logic        point_valid,
+    input  logic [8:0]  point_x,
+    input  logic [8:0]  point_y,
     // JTAG probe/source ports
     output logic [31:0] probe_word,   // {seq, word}
     input  logic [15:0] ack_src,        // host-written seq echo
@@ -100,12 +104,37 @@ module pc_stream_link (
             res_latch <= 1'b0;
     end
 
+    // ---- point FIFO (register file, depth 4): raw touch points live ----
+    logic        p_wr, p_rd, p_empty, p_full;
+    logic [17:0] p_q;
+    logic [17:0] p_buf [0:3];
+    logic [1:0]  wr_ptr, rd_ptr;
+    logic [2:0]  p_cnt;
+    assign p_empty = (p_cnt == 3'd0);
+    assign p_full  = (p_cnt == 3'd4);
+    assign p_wr    = point_valid && !p_full;
+    assign p_q     = p_buf[rd_ptr];
+    always_ff @(posedge clk or negedge reset_n) begin
+        if (!reset_n) begin
+            wr_ptr <= 2'd0; rd_ptr <= 2'd0; p_cnt <= 3'd0;
+        end else begin
+            if (p_wr) begin p_buf[wr_ptr] <= {point_y, point_x}; wr_ptr <= wr_ptr + 2'd1; end
+            if (p_rd) begin rd_ptr <= rd_ptr + 2'd1; end
+            case ({p_wr, p_rd})
+                2'b10: p_cnt <= p_cnt + 3'd1;
+                2'b01: p_cnt <= p_cnt - 3'd1;
+                default: ;
+            endcase
+        end
+    end
+
     // ---- TX FSM: one packet word at a time, host-acked ----
     localparam ST_IDLE=2'd0, ST_SEND=2'd1;
+    localparam [1:0] PKT_MIRROR=2'd0, PKT_RESULT=2'd1, PKT_POINT=2'd2;
     logic [1:0]  st;
     logic [7:0]  count;      // word index in current packet
     logic [7:0]  total;
-    logic        is_mirror;
+    logic [1:0]  pkt;         // current packet type
     logic [15:0] seq;
     logic [15:0] word_q;
     logic [7:0]  pix_ptr;
@@ -113,55 +142,70 @@ module pc_stream_link (
 
     logic [15:0] word_next;      // word at count+1
     logic [7:0]  pix_next;
-    assign pix_next  = (is_mirror && count >= 8'd3) ? pix_ptr + 8'd2 : pix_ptr;
+    assign pix_next  = (pkt == PKT_MIRROR && count >= 8'd3) ? pix_ptr + 8'd2 : pix_ptr;
     // next word computed inline (avoid function-in-assign evaluation quirks)
     logic [7:0] cnext;
     assign cnext = count + 8'd1;
     always_comb begin
         word_next = 16'h0000;
-        if (is_mirror) begin
-            case (cnext)
-                8'd0:  word_next = 16'h5AA5;
-                8'd1:  word_next = frame_session;
-                8'd2:  word_next = 16'd0;
-                default: begin
-                    if (cnext <= 8'd100) word_next = {frame_ram[pix_next+8'd1], frame_ram[pix_next]};
-                    else if (cnext == 8'd101) word_next = 16'hA55A;
-                end
-            endcase
-        end else begin
-            case (cnext)
-                8'd0:  word_next = 16'hC33C;
-                8'd1:  word_next = res_session;
-                8'd2:  word_next = 16'd0;
-                8'd3:  word_next = {res_accepted, 3'b0, res_digit};
-                8'd4:  word_next = {8'b0, res_confidence};
-                8'd5:  word_next = res_margin;
-                8'd6:  word_next = res_cycles[15:0];
-                8'd7:  word_next = res_cycles[31:16];
-                8'd8:  word_next = 16'h3CC3;
-                default: word_next = 16'h0000;
-            endcase
-        end
+        case (pkt)
+            PKT_MIRROR: begin
+                case (cnext)
+                    8'd0:  word_next = 16'h5AA5;
+                    8'd1:  word_next = frame_session;
+                    8'd2:  word_next = 16'd0;
+                    default: begin
+                        if (cnext <= 8'd100) word_next = {frame_ram[pix_next+8'd1], frame_ram[pix_next]};
+                        else if (cnext == 8'd101) word_next = 16'hA55A;
+                    end
+                endcase
+            end
+            PKT_POINT: begin
+                case (cnext)
+                    8'd0: word_next = 16'h5150;
+                    8'd1: word_next = {7'b0, p_q[8:0]};   // x
+                    default: word_next = {7'b0, p_q[17:9]}; // y
+                endcase
+            end
+            default: begin // PKT_RESULT
+                case (cnext)
+                    8'd0:  word_next = 16'hC33C;
+                    8'd1:  word_next = res_session;
+                    8'd2:  word_next = 16'd0;
+                    8'd3:  word_next = {res_accepted, 3'b0, res_digit};
+                    8'd4:  word_next = {8'b0, res_confidence};
+                    8'd5:  word_next = res_margin;
+                    8'd6:  word_next = res_cycles[15:0];
+                    8'd7:  word_next = res_cycles[31:16];
+                    8'd8:  word_next = 16'h3CC3;
+                    default: word_next = 16'h0000;
+                endcase
+            end
+        endcase
     end
 
     always_ff @(posedge clk or negedge reset_n) begin
         if (!reset_n) begin
-            st <= ST_IDLE; count <= 8'd0; total <= 8'd0; is_mirror <= 1'b0;
-            seq <= 16'd0; word_q <= 16'h0000; pix_ptr <= 8'd0;
+            st <= ST_IDLE; count <= 8'd0; total <= 8'd0; pkt <= PKT_MIRROR;
+            seq <= 16'd0; word_q <= 16'h0000; pix_ptr <= 8'd0; p_rd <= 1'b0;
             res_done_p <= 1'b0; mirror_done_p <= 1'b0;
         end else begin
-            res_done_p <= 1'b0; mirror_done_p <= 1'b0;
+            res_done_p <= 1'b0; mirror_done_p <= 1'b0; p_rd <= 1'b0;
             case (st)
                 ST_IDLE: begin
                     if (res_latch && !res_done_p) begin
-                        is_mirror <= 1'b0; total <= 8'd12; count <= 8'd0;
+                        pkt <= PKT_RESULT; total <= 8'd12; count <= 8'd0;
                         word_q <= 16'hC33C; seq <= seq + 16'd1;
                         st <= ST_SEND;
                     end else if (mirror_pending && frame_done && !mirror_done_p) begin
-                        is_mirror <= 1'b1; total <= 8'd108; count <= 8'd0;
+                        pkt <= PKT_MIRROR; total <= 8'd108; count <= 8'd0;
                         pix_ptr <= 8'd0;
                         word_q <= 16'h5AA5; seq <= seq + 16'd1;
+                        st <= ST_SEND;
+                    end else if (!p_empty) begin
+                        // live point packet: 0x5150, x, y
+                        pkt <= PKT_POINT; total <= 8'd3; count <= 8'd0;
+                        word_q <= 16'h5150; seq <= seq + 16'd1;
                         st <= ST_SEND;
                     end
                 end
@@ -169,8 +213,9 @@ module pc_stream_link (
                     if (ack_ss == seq) begin
                         if (count + 8'd1 >= total) begin
                             count <= 8'd0; st <= ST_IDLE;
-                            if (is_mirror) mirror_done_p <= 1'b1;
-                            else res_done_p <= 1'b1;
+                            if (pkt == PKT_MIRROR) mirror_done_p <= 1'b1;
+                            else if (pkt == PKT_RESULT) res_done_p <= 1'b1;
+                            else p_rd <= 1'b1; // pop the point after its last word
                         end else begin
                             count <= count + 8'd1;
                             pix_ptr <= pix_next;
