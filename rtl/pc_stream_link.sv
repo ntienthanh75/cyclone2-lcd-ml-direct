@@ -32,7 +32,7 @@ module pc_stream_link #(parameter integer PACKETS_ENABLE = 1) (
     input  logic [8:0]  point_x,
     input  logic [8:0]  point_y,
     // one-hot pulse on joystick channel falling edge (joy packet 0x4A4A,ch)
-    input  logic [3:0]  joy_event,
+    input  logic [7:0]  joy_event,  // [3:0]=press edges, [7:4]=release edges
     // JTAG probe/source ports
     output logic [31:0] probe_word,   // {seq, word}
     input  logic [15:0] ack_src,        // host-written seq echo
@@ -142,13 +142,18 @@ module pc_stream_link #(parameter integer PACKETS_ENABLE = 1) (
     logic [7:0]  pix_ptr;
 
 
-    logic [3:0] joy_latched;
+    logic [7:0] joy_latched;
     logic [1:0] joy_ch;
+    logic joy_pressed;
     always_comb begin
-        if (joy_latched[0]) joy_ch = 2'd0;
-        else if (joy_latched[1]) joy_ch = 2'd1;
-        else if (joy_latched[2]) joy_ch = 2'd2;
-        else joy_ch = 2'd3;
+        if (joy_latched[0]) begin joy_ch = 2'd0; joy_pressed = 1'b1; end
+        else if (joy_latched[1]) begin joy_ch = 2'd1; joy_pressed = 1'b1; end
+        else if (joy_latched[2]) begin joy_ch = 2'd2; joy_pressed = 1'b1; end
+        else if (joy_latched[3]) begin joy_ch = 2'd3; joy_pressed = 1'b1; end
+        else if (joy_latched[4]) begin joy_ch = 2'd0; joy_pressed = 1'b0; end
+        else if (joy_latched[5]) begin joy_ch = 2'd1; joy_pressed = 1'b0; end
+        else if (joy_latched[6]) begin joy_ch = 2'd2; joy_pressed = 1'b0; end
+        else begin joy_ch = 2'd3; joy_pressed = 1'b0; end
     end
     logic [15:0] word_next;      // word at count+1
     logic [7:0]  pix_next;
@@ -180,7 +185,7 @@ module pc_stream_link #(parameter integer PACKETS_ENABLE = 1) (
             PKT_JOY: begin
                 case (cnext)
                     8'd0: word_next = 16'h4A4A;
-                    default: word_next = {12'b0, joy_ch};  // pressed channel 0..3
+                    default: word_next = {11'b0, joy_pressed, joy_ch};
                 endcase
             end
             default: begin // PKT_RESULT
@@ -203,13 +208,13 @@ module pc_stream_link #(parameter integer PACKETS_ENABLE = 1) (
     always_ff @(posedge clk or negedge reset_n) begin
         if (!reset_n) begin
             st <= ST_IDLE; count <= 8'd0; total <= 8'd0; pkt <= PKT_MIRROR;
-            seq <= 16'd0; word_q <= 16'h0000; pix_ptr <= 8'd0; p_rd <= 1'b0; joy_latched <= 4'd0;
+            seq <= 16'd0; word_q <= 16'h0000; pix_ptr <= 8'd0; p_rd <= 1'b0; joy_latched <= 8'd0;
             res_done_p <= 1'b0; mirror_done_p <= 1'b0;
         end else begin
             res_done_p <= 1'b0; mirror_done_p <= 1'b0; p_rd <= 1'b0;
-            if (joy_event != 4'd0) joy_latched <= joy_latched | joy_event;
+            if (joy_event != 8'd0) joy_latched <= joy_latched | joy_event;
             if (st == ST_SEND && pkt == PKT_JOY && count + 8'd1 >= total && ack_ss == seq)
-                joy_latched <= 4'd0;
+                joy_latched <= 8'd0;
             case (st)
                 ST_IDLE: begin
                     if (PACKETS_ENABLE && res_latch && !res_done_p) begin
@@ -226,7 +231,7 @@ module pc_stream_link #(parameter integer PACKETS_ENABLE = 1) (
                         pkt <= PKT_POINT; total <= 8'd3; count <= 8'd0;
                         word_q <= 16'h5150; seq <= seq + 16'd1;
                         st <= ST_SEND;
-                    end else if (joy_latched != 4'd0) begin
+                    end else if (joy_latched != 8'd0) begin
                         // joystick event packet: 0x4A4A, channel
                         pkt <= PKT_JOY; total <= 8'd2; count <= 8'd0;
                         word_q <= 16'h4A4A; seq <= seq + 16'd1;

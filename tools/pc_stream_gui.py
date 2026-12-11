@@ -107,7 +107,7 @@ def split_packets(words: list) -> list:
             packets.append({"type": "point", "x": words[i + 1] & 0x1FF, "y": words[i + 2] & 0x1FF})
             i += 3
         elif w == 0x4A4A and i + 2 <= len(words):
-            packets.append({"type": "joy", "ch": words[i + 1] & 0xF})
+            packets.append({"type": "joy", "ch": words[i + 1] & 0x3, "pressed": (words[i + 1] >> 2) & 1})
             i += 2
         else:
             i += 1
@@ -128,7 +128,7 @@ def poller(q: queue.Queue, stop: threading.Event):
                 elif p["type"] == "result":
                     log(f"RX result session=0x{p['session']:04X} digit={p['digit']} conf={p['confidence']} margin={p['margin']} accepted={p['accepted']}")
                 elif p["type"] == "joy":
-                    log(f"RX joy channel k{p['ch']+1} pressed")
+                    log(f"RX joy k{p['ch']+1} {'pressed' if p['pressed'] else 'released'}")
                 q.put(p)
         except Exception as e:
             log("poller error: " + repr(e))
