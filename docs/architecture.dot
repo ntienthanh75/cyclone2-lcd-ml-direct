@@ -1,0 +1,47 @@
+digraph arch {
+  rankdir=LR;
+  graph [fontname="Consolas", bgcolor="white"];
+  node [shape=box, style="rounded,filled", fontname="Consolas", fontsize=11, fillcolor="#eef3fb", color="#4a6fa5"];
+  edge [fontname="Consolas", fontsize=9, color="#4a6fa5"];
+
+  subgraph cluster_board {
+    label="FPGA board (EP2C5) — cyclone2_lcd_ml_hw"; fontsize=13; color="#2e5c8a"; style="rounded";
+    touch [label="LCD touch panel\nXPT2046 (SPI)", fillcolor="#fde9d9"];
+    reader [label="xpt2046_reader\n(continuous sample\nwhile pen down)"];
+    calib [label="xpt2046_calibrator\n(raw 12b -> 320x240)"];
+    adapter [label="touch_frame_adapter\n14x14 frame RAM"];
+    ml [label="ml_inference_scanpipe\nMLP 196->32->10\n(digit 0-9, conf)", fillcolor="#e2f0d9"];
+    writer [label="lcd_live_writer\n(stroke live on LCD)"];
+    lcd [label="LCD 320x240\n(ILI9325)", fillcolor="#fde9d9"];
+    joy [label="joystick\nk1 submit / k2,k3 clear\nk4 shutdown", fillcolor="#fde9d9"];
+    pclink [label="pc_stream_link\nJTAG channel:\npoints live + ack + soft-reset", fillcolor="#ddebf7"];
+    fx2 [label="fx2_pc_link\nFX2 bulk channel:\nmirror + result packets", fillcolor="#ddebf7"];
+    strm [label="altsource_probe STRM\nprobe 32b / source 16b", shape=cylinder, fillcolor="#fff2cc"];
+  }
+
+  subgraph cluster_pc {
+    label="PC"; fontsize=13; color="#7a4a2e"; style="rounded";
+    jtag [label="USB-Blaster cable\nquartus_stp", fillcolor="#fff2cc"];
+    fx2usb [label="FX2 USB cable (H2)\nfx2 host driver", fillcolor="#fff2cc"];
+    gui [label="pc_stream_gui.py\nlive stroke canvas 320x240\nML frame 14x14 + result\nhistory/labels/log", fillcolor="#e2f0d9"];
+    fx2tool [label="fx2_pc_link.py\nbulk capture"];
+  }
+
+  touch -> reader -> calib;
+  calib -> adapter [label="point_valid,x,y"];
+  calib -> writer [label="points"];
+  calib -> pclink [label="point_valid,x,y"];
+  adapter -> ml [label="stream 196 px\n(k1 submit)"];
+  ml -> pclink [label="result"];
+  adapter -> fx2 [label="mirror frame"];
+  ml -> fx2 [label="result"];
+  writer -> lcd;
+  joy -> adapter [label="k1 start / k2,k3 clear"];
+  joy -> joy [style=invis];
+  pclink -> strm [label="{seq,word}"];
+  strm -> jtag [label="probe read / source write"];
+  jtag -> gui;
+  fx2 -> fx2usb [label="slave FIFO"];
+  fx2usb -> fx2tool;
+  gui -> strm [label="ack seq / 0xFFFF reset", style=dashed, dir=back];
+}

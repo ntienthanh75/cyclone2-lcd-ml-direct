@@ -1,36 +1,38 @@
-# Architecture summary
+# Kiến trúc hệ thống — FPGA LCD draw → PC (song song JTAG + FX2)
 
-## Decision
+Sơ đồ: `docs/architecture.png` (render từ `docs/architecture.dot` bằng Graphviz).
 
-Option 2 is a direct FPGA path, but the existing LCD/Nios and ML bridge SOFs
-cannot be combined. This project therefore starts with a small SystemVerilog
-touch/frame-capture design and keeps Nios out of the data path.
+## Flow dữ liệu khi bạn vẽ một nét
 
-## Data ownership
-
-- `touch_capture` owns XPT2046 SPI sampling.
-- `coordinate_mapper` owns calibration and LCD coordinates.
-- `drawing_buffer` owns the frozen session frame.
-- `lcd_writer` owns display updates.
-- `ml_adapter` owns the 196-pixel inference stream.
-- `frame_mirror` owns the PC copy.
-- `result_packet` owns digit/result serialization.
-- `session_controller` prevents frame changes during recognition.
-
-## Required design rule
-
-Only one module may write the frozen ML frame. LCD display output, ML input,
-and PC mirroring are read consumers. This prevents the LCD, ML core, and PC
-streamer from observing different drawings.
-
-## First implementation boundary
-
-The first RTL milestone is not the complete 320×240 display. It is a small
-simulation-verified path:
-
-```text
-synthetic touch points -> 14x14 frame -> ML adapter -> result packet
+```
+1. Chạm LCD (XPT2046) ──SPI──► xpt2046_reader (sample liên tục khi bút chạm)
+2. reader ──► xpt2046_calibrator: raw 12-bit ──► tọa độ 320x240
+3. calibrator rẽ 3 nhánh:
+   a) ──► lcd_live_writer ──► LCD: vẽ nét đen 5x5 ngay trên màn hình (bạn thấy nó)
+   b) ──► pc_stream_link (JTAG): gói point 0x5150,x,y ──► USB-Blaster ──► PC
+         GUI vẽ lại y hệt lên canvas 320x240 (realtime)
+   c) ──► touch_frame_adapter: tô ô vào frame RAM 14x14
+4. Gạt joystick k1 ──► start_stream: adapter stream 196 pixel ──► frame
+5. frame ──► ml_inference_scanpipe (MLP 196→32→10 trong M4K) ──► digit 0-9 + confidence
+6. mirror (frame 14x14) + result (digit) ──► fx2_pc_link ──► cáp FX2 (H2) ──► PC (bulk)
+   (bản FX2_ENABLE=0 thì 2 gói này đi qua JTAG thay thế)
+7. PC điều khiển ngược: ghi seq (ack) hoặc 0xFFFF (soft reset) lên source port JTAG
 ```
 
-The LCD electrical interface and resource fit are added only after this
-transaction is verified and the real pin budget is known.
+## Các kênh PC↔board (không conflict, 2 cáp độc lập)
+
+| Kênh | Cáp | Vai trò | Gói dữ liệu |
+|---|---|---|---|
+| JTAG | USB-Blaster | điều khiển + realtime latency thấp | point (live), ack, soft-reset; hoặc cả mirror/result nếu không dùng FX2 |
+| FX2 | ribbon H2 → CY7C68013A | bulk throughput cao | mirror 108 từ + result 12 từ |
+
+Chi tiết định dạng gói xem `docs/PC_LINK_PROTOCOL.md`.
+
+## Thành phần chính trong FPGA (`rtl/cyclone2_lcd_ml_hw.sv`)
+
+- `xpt2046_reader` / `xpt2046_calibrator` / `touch_frame_adapter` / `touch_capture_top` — chuỗi thu nhận touch
+- `ml_inference_scanpipe` — MLP core (weights ở `artifacts/*.mif`, train bằng `tools/train_ml.py`)
+- `lcd_live_writer` — hiển thị nét vẽ lên LCD
+- `pc_stream_link` + `altsource_probe STRM` — kênh JTAG
+- `fx2_pc_link` — kênh FX2 (bật bằng `FX2_ENABLE=1`)
+- joystick: k1 submit, k2/k3 clear, k4 shutdown (soft reset từ PC thay thế)
