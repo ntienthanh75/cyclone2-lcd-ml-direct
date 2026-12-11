@@ -160,6 +160,7 @@ def poller(q: queue.Queue, stop: threading.Event):
                 if p["type"] == "point":
                     if p["x"] or p["y"]:  # drop (0,0) garbage samples
                         log(f"RX point  x={p['x']} y={p['y']}")
+                    p["drawn"] = True  # GUI applies its own deadband before drawing
                 elif p["type"] == "mirror":
                     log(f"RX mirror session=0x{p['session']:04X} cells={sum(1 for v in p['pixels'] if v)}")
                 elif p["type"] == "result":
@@ -227,6 +228,7 @@ def main() -> int:
     def do_clear():
         live.delete("all"); frame_cv.delete("all")
         state["bmp"] = [[0] * 320 for _ in range(240)]
+        state["last_drawn"] = (-99, -99)
 
     def do_label():
         t = true_ent.get().strip()
@@ -280,6 +282,10 @@ def main() -> int:
                 if t == "point":
                     if not (p["x"] or p["y"]):
                         continue  # drop (0,0) garbage samples
+                    lx, ly = state.get("last_drawn", (-99, -99))
+                    if abs(p["x"] - lx) + abs(p["y"] - ly) <= 2:
+                        continue  # resting-pen jitter deadband
+                    state["last_drawn"] = (p["x"], p["y"])
                     s = SCALE
                     live.create_rectangle(p["x"] * s - 2 * s, p["y"] * s - 2 * s,
                                           p["x"] * s + 3 * s, p["y"] * s + 3 * s,
@@ -345,6 +351,7 @@ def main() -> int:
                     if p["pressed"] and p["ch"] in (1, 2):  # k2/k3 clear the LCD -> sync GUI
                         live.delete("all"); frame_cv.delete("all")
                         state["bmp"] = [[0] * 320 for _ in range(240)]
+                        state["last_drawn"] = (-99, -99)
                 elif t == "error":
                     logbox.insert(tk.END, "capture error (retrying): " + p["msg"][:100] + "\n")
                     logbox.see(tk.END)
