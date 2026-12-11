@@ -287,6 +287,9 @@ def main() -> int:
                     logbox.see(tk.END)
         except queue.Empty:
             pass
+        except Exception as e:
+            import traceback
+            log("PUMP ERROR: " + traceback.format_exc())
         root.after(100, pump)
 
     def logpump():
