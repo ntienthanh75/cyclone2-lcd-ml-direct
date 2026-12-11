@@ -9,12 +9,23 @@ Usage (from repo root):
 """
 
 import csv
+import datetime
 import queue
 import subprocess
 import sys
 import tempfile
 import threading
 from pathlib import Path
+
+LOG = Path("D:/fpga/pc_stream_gui.log")
+
+
+def log(msg: str):
+    try:
+        with open(LOG, "a") as fh:
+            fh.write(f"{datetime.datetime.now():%Y-%m-%d %H:%M:%S} {msg}\n")
+    except Exception:
+        pass
 
 ROOT = Path(__file__).resolve().parents[1]
 STP = Path(r"D:\Program\altera\13.0sp1\quartus\bin64\quartus_stp.exe")
@@ -32,9 +43,15 @@ WORDS = 132        # mirror(108) + result(12) + margin
 
 def capture_once(out: Path) -> list:
     cmd = [str(STP), "-t", str(ROOT / "tools" / "pc_stream.tcl"), "read", str(out), str(WORDS)]
-    res = subprocess.run(cmd, cwd=ROOT, stdout=subprocess.PIPE,
-                         stderr=subprocess.STDOUT, text=True, timeout=600)
+    log("capture start")
+    try:
+        res = subprocess.run(cmd, cwd=ROOT, stdout=subprocess.PIPE,
+                             stderr=subprocess.STDOUT, text=True, timeout=120)
+    except subprocess.TimeoutExpired:
+        log("capture timeout")
+        raise RuntimeError("quartus_stp timeout (device busy?)")
     if res.returncode != 0:
+        log("capture failed: " + " | ".join(res.stdout[-400:].splitlines()))
         raise RuntimeError(res.stdout[-800:])
     with open(out, newline="") as fh:
         return [int(r["word"], 16) for r in csv.DictReader(fh)]
@@ -61,6 +78,7 @@ def poller(q: queue.Queue, stop: threading.Event):
             for p in split_packets(words):
                 q.put(p)
         except Exception as e:  # keep the UI alive on transient JTAG errors
+            log("poller error: " + repr(e))
             q.put({"type": "error", "msg": str(e)})
 
 
@@ -79,9 +97,10 @@ def main() -> int:
     pcpred.pack(pady=(0, 8))
     try:
         MODEL = load_model()
+        log("model loaded")
     except Exception as e:
         MODEL = None
-        print("model load failed:", e)
+        log("model load failed: " + repr(e))
 
     q: queue.Queue = queue.Queue()
     stop = threading.Event()
@@ -114,6 +133,7 @@ def main() -> int:
                     seen.add(sess)
                     draw_frame(p["pixels"])
                     info.config(text=f"session 0x{sess:04X} - frame captured from FPGA")
+                    log(f"mirror session=0x{sess:04X} pixels={sum(1 for v in p['pixels'] if v)}")
                     if MODEL is not None:
                         w1, b1, w2, b2 = MODEL
                         d, conf, margin, _ = predict_int(p["pixels"], w1, b1, w2, b2)
@@ -127,6 +147,7 @@ def main() -> int:
                     result.config(text=f"digit = {p['digit']}   ({acc}, conf {p['confidence']}/255)")
                 elif p["type"] == "error":
                     info.config(text="capture error (retrying): " + p["msg"][:80])
+                    log("UI error shown: " + p["msg"][:200])
         except queue.Empty:
             pass
         root.after(100, pump)
