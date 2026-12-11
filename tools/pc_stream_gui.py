@@ -134,6 +134,10 @@ def main() -> int:
                     draw_frame(p["pixels"])
                     info.config(text=f"session 0x{sess:04X} - frame captured from FPGA")
                     log(f"mirror session=0x{sess:04X} pixels={sum(1 for v in p['pixels'] if v)}")
+                    fdir = Path("D:/fpga/gui_frames")
+                    fdir.mkdir(exist_ok=True)
+                    (fdir / f"s{sess:04X}.txt").write_text(
+                        "".join(f"{v:X}" for v in p["pixels"]) + "\n")
                     if MODEL is not None:
                         w1, b1, w2, b2 = MODEL
                         d, conf, margin, _ = predict_int(p["pixels"], w1, b1, w2, b2)
