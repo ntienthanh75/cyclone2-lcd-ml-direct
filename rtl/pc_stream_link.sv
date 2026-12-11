@@ -112,17 +112,23 @@ module pc_stream_link #(parameter integer PACKETS_ENABLE = 1) (
     logic [17:0] p_buf [0:3];
     logic [1:0]  wr_ptr, rd_ptr;
     logic [2:0]  p_cnt;
-    logic [17:0] last_pt;
+    logic [17:0] last_pt;   // last RECEIVED point (dedupe)
+    logic [17:0] last_tx;   // last SENT point (spatial decimation)
+    wire [8:0] dx = (point_x > last_tx[8:0]) ? (point_x - last_tx[8:0]) : (last_tx[8:0] - point_x);
+    wire [8:0] dy = (point_y > last_tx[17:9]) ? (point_y - last_tx[17:9]) : (last_tx[17:9] - point_y);
     assign p_empty = (p_cnt == 3'd0);
     assign p_full  = (p_cnt >= 3'd2);
-    // dedupe: a stuck reader repeating the same sample must not flood the link
-    assign p_wr    = point_valid && !p_full && ({point_y, point_x} != last_pt);
+    // dedupe + spatial decimation: a stuck reader must not flood the link,
+    // and a fast drag must not overflow the FIFO (keep shape, drop redundancy)
+    assign p_wr    = point_valid && !p_full && ({point_y, point_x} != last_pt)
+                    && (dx + dy > 9'd4);
     assign p_q     = p_buf[rd_ptr];
     always_ff @(posedge clk or negedge reset_n) begin
         if (!reset_n) begin
-            wr_ptr <= 2'd0; rd_ptr <= 2'd0; p_cnt <= 3'd0; last_pt <= 18'h3FFFF;
+            wr_ptr <= 2'd0; rd_ptr <= 2'd0; p_cnt <= 3'd0; last_pt <= 18'h3FFFF; last_tx <= 18'h3FFFF;
         end else begin
             if (p_wr) begin p_buf[wr_ptr] <= {point_y, point_x}; wr_ptr <= wr_ptr + 2'd1; last_pt <= {point_y, point_x}; end
+            if (p_rd) last_tx <= p_q;
             if (p_rd) begin rd_ptr <= rd_ptr + 2'd1; end
             case ({p_wr, p_rd})
                 2'b10: p_cnt <= p_cnt + 3'd1;
