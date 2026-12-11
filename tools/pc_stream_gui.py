@@ -45,6 +45,19 @@ WORDS = 132
 POINT_MARKER = 0x5150
 
 
+def downsample_1414(bitmap) -> list:
+    """Area-average a 320x240 binary bitmap to 14x14 (matches adapter cell grid)."""
+    import numpy as np
+    img = np.asarray(bitmap, dtype=np.float64).reshape(240, 320)
+    out = []
+    for r in range(14):
+        y0, y1 = int(r * 240 / 14), int((r + 1) * 240 / 14)
+        for c in range(14):
+            x0, x1 = int(c * 320 / 14), int((c + 1) * 320 / 14)
+            out.append(int(round(img[y0:y1, x0:x1].mean() * 15)))
+    return out
+
+
 def log(msg: str):
     try:
         LOG.parent.mkdir(exist_ok=True)
@@ -144,7 +157,7 @@ def main() -> int:
     btns = tk.Frame(root); btns.pack(fill=tk.X)
     tk.Label(root, text="waiting for drawing... (draw on LCD, flick joystick k1 to submit)",
              font=("Consolas", 11)).pack()
-    state = {"seen": set(), "last_sess": None}
+    state = {"seen": set(), "last_sess": None, "bmp": [[0] * 320 for _ in range(240)]}
 
     hist = ttk.Treeview(root, columns=("sess", "pred", "conf", "margin", "true", "ok"), height=6)
     for c, w in (("sess", 60), ("pred", 40), ("conf", 50), ("margin", 60), ("true", 50), ("ok", 40)):
@@ -223,6 +236,12 @@ def main() -> int:
                     live.create_rectangle(p["x"] * s - 2 * s, p["y"] * s - 2 * s,
                                           p["x"] * s + 3 * s, p["y"] * s + 3 * s,
                                           fill="black", outline="")
+                    x, y = p["x"], p["y"]
+                    if 0 <= x < 320 and 0 <= y < 240:
+                        for dy in range(-2, 3):
+                            for dx in range(-2, 3):
+                                if 0 <= x + dx < 320 and 0 <= y + dy < 240:
+                                    state["bmp"][y + dy][x + dx] = 1
                 elif t == "mirror":
                     sess = p["session"]
                     if sess in state["seen"]:
@@ -230,9 +249,17 @@ def main() -> int:
                     state["seen"].add(sess)
                     state["last_sess"] = sess
                     live.delete("all")
+                    state["bmp"] = [[0] * 320 for _ in range(240)]
                     draw_frame(p["pixels"])
                     fdir = Path("D:/fpga/gui_frames"); fdir.mkdir(exist_ok=True)
                     (fdir / f"s{sess:04X}.txt").write_text("".join(f"{v:X}" for v in p["pixels"]) + "\n")
+                    # PC-side filter: full-res 320x240 bitmap -> 14x14 area-average
+                    pc_frame = downsample_1414(state["bmp"])
+                    (fdir / f"pc{sess:04X}.txt").write_text("".join(f"{v:X}" for v in pc_frame) + "\n")
+                    if MODEL is not None:
+                        w1, b1, w2, b2 = MODEL
+                        d, c, m, _ = predict_int(pc_frame, w1, b1, w2, b2)
+                        log(f"PC-filter frame session=0x{sess:04X} cells={sum(1 for v in pc_frame if v)} pred={d} conf={c}")
                     log(f"mirror session=0x{sess:04X} cells={sum(1 for v in p['pixels'] if v)}")
                 elif t == "result":
                     sess = p["session"]
