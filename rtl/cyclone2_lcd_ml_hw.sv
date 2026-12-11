@@ -89,6 +89,9 @@ module cyclone2_lcd_ml_hw #(
     logic press_meta, press_sync;
     logic start_stream, clear_frame;
     logic shutdown_latched;
+    // soft reset from the PC: host writes 0xFFFF on the STRM source port
+    logic [15:0] strm_src_meta, strm_src_sync, strm_src_prev;
+    wire soft_rst = (strm_src_sync == 16'hFFFF) && (strm_src_prev != 16'hFFFF);
     logic pipeline_reset_n;
     always_ff @(posedge proc_clk or negedge reset_n) begin
         if (!reset_n) begin
@@ -106,6 +109,8 @@ module cyclone2_lcd_ml_hw #(
             press_sync <= press_meta;
             if (joy_prev[3] && !joy_sync[3])
                 shutdown_latched <= 1'b1;
+            else if (soft_rst)
+                shutdown_latched <= 1'b0;
         end
     end
     logic fx2_cmd_finish, fx2_cmd_clear;
@@ -326,6 +331,13 @@ module cyclone2_lcd_ml_hw #(
     generate if (PC_STREAM_ENABLE) begin : pc_stream
         logic [31:0] strm_probe;
         logic [15:0] strm_ack;
+        always_ff @(posedge proc_clk or negedge reset_n) begin
+            if (!reset_n) begin
+                strm_src_meta <= 16'd0; strm_src_sync <= 16'd0; strm_src_prev <= 16'd0;
+            end else begin
+                strm_src_meta <= strm_ack; strm_src_sync <= strm_src_meta; strm_src_prev <= strm_src_sync;
+            end
+        end
         altsource_probe #(.probe_width(32), .source_width(16),
             .instance_id("STRM"), .source_initial_value("0"),
             .sld_auto_instance_index("YES"), .enable_metastability("NO")) strm_transport (

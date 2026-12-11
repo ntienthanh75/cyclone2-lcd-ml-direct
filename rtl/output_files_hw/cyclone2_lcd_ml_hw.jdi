@@ -1,6 +1,6 @@
 <sld_project_info>
   <project>
-    <hash md5_digest_80b="7c276363d669cc3a059a"/>
+    <hash md5_digest_80b="9547f8713896fe6ff665"/>
   </project>
   <file_info>
     <file device="EP2C5T144C8" path="cyclone2_lcd_ml_hw.sof" usercode="0xFFFFFFFF"/>
@@ -74,20 +74,36 @@
       </inputs>
       <outputs>
         <port name="source[0]"/>
+        <port name="source[0]"/>
+        <port name="source[1]"/>
         <port name="source[1]"/>
         <port name="source[2]"/>
+        <port name="source[2]"/>
+        <port name="source[3]"/>
         <port name="source[3]"/>
         <port name="source[4]"/>
+        <port name="source[4]"/>
+        <port name="source[5]"/>
         <port name="source[5]"/>
         <port name="source[6]"/>
+        <port name="source[6]"/>
+        <port name="source[7]"/>
         <port name="source[7]"/>
         <port name="source[8]"/>
+        <port name="source[8]"/>
+        <port name="source[9]"/>
         <port name="source[9]"/>
         <port name="source[10]"/>
+        <port name="source[10]"/>
+        <port name="source[11]"/>
         <port name="source[11]"/>
         <port name="source[12]"/>
+        <port name="source[12]"/>
+        <port name="source[13]"/>
         <port name="source[13]"/>
         <port name="source[14]"/>
+        <port name="source[14]"/>
+        <port name="source[15]"/>
         <port name="source[15]"/>
         <port name="jtag.bp.pc_stream.strm_transport_ir_out_0_"/>
         <port name="jtag.bp.pc_stream.strm_transport_ir_out_1_"/>

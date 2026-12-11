@@ -58,6 +58,13 @@ if {$action eq "read"} {
     }
     close $fh
     puts "WORDS got=$got"
+} elseif {$action eq "write"} {
+    # write a 16-bit value to the STRM source port once (e.g. 0xFFFF = soft reset)
+    set val [lindex $argv 2]
+    set bits ""
+    for {set b 15} {$b>=0} {incr b -1} {append bits [expr {($val>>$b)&1}]}
+    write_source_data -instance_index $instance -value $bits
+    puts "WROTE [format 0x%04X $val]"
 } else {
     error "unknown action $action"
 }

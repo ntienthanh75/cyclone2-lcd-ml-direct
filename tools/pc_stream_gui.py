@@ -1,11 +1,19 @@
-"""GUI viewer for the JTAG (USB-Blaster) PC stream.
+"""Full-featured PC UI for the FPGA LCD->PC JTAG stream.
 
-Opens a window showing the 14x14 frame the FPGA captured, scaled up, plus
-the ML result (digit/confidence). Each joystick-k1 submit on the board pops
-a new frame into the window. Close the window or Ctrl+C to quit.
+Panels:
+  - LIVE stroke canvas (320x240): raw touch points streamed from the FPGA,
+    drawn as 5x5 marks exactly like the LCD writer
+  - ML frame canvas (14x14 downsample) + result line (FPGA + PC model)
+  - session history with per-sample labels -> dataset for retraining
+  - log viewer (tails D:/fpga/pc_stream_gui.log)
 
-Usage (from repo root):
-  python tools/pc_stream_gui.py
+Buttons:
+  Reprogram FPGA : run quartus_pgm on the current SOF (needed after power cycle)
+  Soft Reset     : write 0xFFFF to the STRM source port (clears shutdown_latched)
+  Clear          : clear both canvases
+  Quit
+
+Usage (from repo root):  python tools/pc_stream_gui.py
 """
 
 import csv
@@ -17,47 +25,61 @@ import tempfile
 import threading
 from pathlib import Path
 
-LOG = Path("D:/fpga/pc_stream_gui.log")
-
-
-def log(msg: str):
-    try:
-        with open(LOG, "a") as fh:
-            fh.write(f"{datetime.datetime.now():%Y-%m-%d %H:%M:%S} {msg}\n")
-    except Exception:
-        pass
-
 ROOT = Path(__file__).resolve().parents[1]
 STP = Path(r"D:\Program\altera\13.0sp1\quartus\bin64\quartus_stp.exe")
+PGM = Path(r"D:\Program\altera\13.0sp1\quartus\bin64\quartus_pgm.exe")
+SOF = ROOT / "rtl" / "output_files_hw" / "cyclone2_lcd_ml_hw.sof"
+LOG = Path("D:/fpga/pc_stream_gui.log")
+DATASET = Path("D:/fpga/dataset")
 sys.path.insert(0, str(ROOT / "tools"))
 from fx2_pc_link import MIRROR_MARKER, RESULT_MARKER, MIRROR_WORDS, RESULT_WORDS, decode_packet  # noqa: E402
 from eval_ml import load_model, predict_int  # noqa: E402
 
 import tkinter as tk
+from tkinter import ttk, scrolledtext
 
 N = 14
 SCALE = 1.2
-W_PX, H_PX = int(320 * SCALE), int(240 * SCALE)  # match LCD aspect 320x240
-WORDS = 132        # mirror(108) + result(12) + margin
+W_PX, H_PX = int(320 * SCALE), int(240 * SCALE)
+WORDS = 132
+POINT_MARKER = 0x5150
+
+
+def log(msg: str):
+    try:
+        LOG.parent.mkdir(exist_ok=True)
+        with open(LOG, "a") as fh:
+            fh.write(f"{datetime.datetime.now():%Y-%m-%d %H:%M:%S} {msg}\n")
+    except Exception:
+        pass
 
 
 def capture_once(out: Path) -> list:
     cmd = [str(STP), "-t", str(ROOT / "tools" / "pc_stream.tcl"), "read", str(out), str(WORDS)]
-    log("capture start")
-    try:
-        res = subprocess.run(cmd, cwd=ROOT, stdout=subprocess.PIPE,
-                             stderr=subprocess.STDOUT, text=True, timeout=120)
-    except subprocess.TimeoutExpired:
-        log("capture timeout")
-        raise RuntimeError("quartus_stp timeout (device busy?)")
+    res = subprocess.run(cmd, cwd=ROOT, stdout=subprocess.PIPE,
+                         stderr=subprocess.STDOUT, text=True, timeout=120)
     if res.returncode != 0:
-        log("capture failed: " + " | ".join(res.stdout[-400:].splitlines()))
-        raise RuntimeError(res.stdout[-800:])
+        log("capture failed: " + " | ".join(res.stdout[-300:].splitlines()))
+        raise RuntimeError(res.stdout[-300:] or "quartus_stp failed")
     with open(out, newline="") as fh:
         return [int(r["word"], 16) for r in csv.DictReader(fh)]
 
 
-POINT_MARKER = 0x5150
+def write_source(value: int):
+    cmd = [str(STP), "-t", str(ROOT / "tools" / "pc_stream.tcl"), "write", str(value)]
+    res = subprocess.run(cmd, cwd=ROOT, stdout=subprocess.PIPE,
+                         stderr=subprocess.STDOUT, text=True, timeout=60)
+    log(f"write_source 0x{value:04X} rc={res.returncode}")
+    return res.returncode == 0
+
+
+def reprogram() -> str:
+    cmd = [str(PGM), "-c", "USB-Blaster [USB-0]", "-m", "jtag", "-o", f"p;{SOF}"]
+    res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                         text=True, timeout=180)
+    ok = res.returncode == 0
+    log(f"reprogram rc={res.returncode}")
+    return ("OK" if ok else "FAIL: " + " | ".join(res.stdout[-300:].splitlines()))
 
 
 def split_packets(words: list) -> list:
@@ -81,9 +103,16 @@ def poller(q: queue.Queue, stop: threading.Event):
     while not stop.is_set():
         try:
             words = capture_once(tmp)
+            log("RX words: " + " ".join(f"{w:04X}" for w in words[:12]) + (" ..." if len(words) > 12 else ""))
             for p in split_packets(words):
+                if p["type"] == "point":
+                    log(f"RX point  x={p['x']} y={p['y']}")
+                elif p["type"] == "mirror":
+                    log(f"RX mirror session=0x{p['session']:04X} cells={sum(1 for v in p['pixels'] if v)}")
+                elif p["type"] == "result":
+                    log(f"RX result session=0x{p['session']:04X} digit={p['digit']} conf={p['confidence']} margin={p['margin']} accepted={p['accepted']}")
                 q.put(p)
-        except Exception as e:  # keep the UI alive on transient JTAG errors
+        except Exception as e:
             log("poller error: " + repr(e))
             q.put({"type": "error", "msg": str(e)})
 
@@ -91,22 +120,6 @@ def poller(q: queue.Queue, stop: threading.Event):
 def main() -> int:
     root = tk.Tk()
     root.title("FPGA LCD -> PC (USB-Blaster JTAG stream)")
-    live = tk.Canvas(root, width=W_PX, height=H_PX, bg="white",
-                     highlightthickness=1, highlightbackground="#888")
-    live.pack(padx=8, pady=8)
-    tk.Label(root, text="LIVE stroke (raw touch points, 320x240)").pack()
-    frame_cv = tk.Canvas(root, width=W_PX // 2, height=H_PX // 2, bg="white",
-                         highlightthickness=1, highlightbackground="#888")
-    frame_cv.pack(padx=8, pady=8)
-    tk.Label(root, text="ML frame (14x14 downsample)").pack()
-    canvas = frame_cv
-    info = tk.Label(root, text="waiting for a drawing... (draw on LCD, flick joystick k1)",
-                    font=("Consolas", 12))
-    info.pack(pady=(0, 8))
-    result = tk.Label(root, text="", font=("Consolas", 24, "bold"), fg="#0a7")
-    result.pack(pady=(0, 2))
-    pcpred = tk.Label(root, text="", font=("Consolas", 14), fg="#06c")
-    pcpred.pack(pady=(0, 8))
     try:
         MODEL = load_model()
         log("model loaded")
@@ -114,71 +127,146 @@ def main() -> int:
         MODEL = None
         log("model load failed: " + repr(e))
 
+    top = tk.Frame(root); top.pack()
+    live = tk.Canvas(top, width=W_PX, height=H_PX, bg="white",
+                     highlightthickness=1, highlightbackground="#888")
+    live.pack(side=tk.LEFT, padx=6, pady=6)
+    right = tk.Frame(top); right.pack(side=tk.LEFT)
+    frame_cv = tk.Canvas(right, width=W_PX // 2, height=H_PX // 2, bg="white",
+                         highlightthickness=1, highlightbackground="#888")
+    frame_cv.pack(padx=6, pady=6)
+    tk.Label(right, text="ML frame 14x14").pack()
+    result = tk.Label(right, text="", font=("Consolas", 22, "bold"), fg="#0a7")
+    result.pack()
+    pcpred = tk.Label(right, text="", font=("Consolas", 13), fg="#06c")
+    pcpred.pack()
+
+    btns = tk.Frame(root); btns.pack(fill=tk.X)
+    tk.Label(root, text="waiting for drawing... (draw on LCD, flick joystick k1 to submit)",
+             font=("Consolas", 11)).pack()
+    state = {"seen": set(), "last_sess": None}
+
+    hist = ttk.Treeview(root, columns=("sess", "pred", "conf", "margin", "true", "ok"), height=6)
+    for c, w in (("sess", 60), ("pred", 40), ("conf", 50), ("margin", 60), ("true", 50), ("ok", 40)):
+        hist.heading(c, text=c); hist.column(c, width=w)
+    hist.pack(fill=tk.X, padx=6)
+    lbl = tk.Frame(root); lbl.pack(fill=tk.X, padx=6)
+    tk.Label(lbl, text="true digit:").pack(side=tk.LEFT)
+    true_ent = tk.Entry(lbl, width=3); true_ent.pack(side=tk.LEFT)
+    acc_lbl = tk.Label(lbl, text="accuracy: -"); acc_lbl.pack(side=tk.LEFT, padx=12)
+
+    logbox = scrolledtext.ScrolledText(root, height=10, font=("Consolas", 9))
+    logbox.pack(fill=tk.BOTH, expand=True, padx=6, pady=4)
+
+    def do_reprogram():
+        log("TX cmd: reprogram FPGA (quartus_pgm SOF)")
+        r = reprogram()
+        logbox.insert(tk.END, f"reprogram: {r}\n"); logbox.see(tk.END)
+
+    def do_soft_reset():
+        log("TX cmd: soft reset = write 0xFFFF to STRM source port")
+        ok = write_source(0xFFFF)
+        logbox.insert(tk.END, f"soft reset (write 0xFFFF): {'OK' if ok else 'FAIL'}\n")
+        logbox.see(tk.END)
+
+    def do_clear():
+        live.delete("all"); frame_cv.delete("all")
+
+    def do_label():
+        t = true_ent.get().strip()
+        if t.isdigit() and state["last_sess"] is not None:
+            sess = state["last_sess"]
+            fdir = Path("D:/fpga/gui_frames")
+            src = fdir / f"s{sess:04X}.txt"
+            if src.exists():
+                DATASET.mkdir(exist_ok=True)
+                dst = DATASET / f"{t}_s{sess:04X}.txt"
+                dst.write_text(src.read_text())
+                log(f"labeled session {sess} as {t} -> {dst}")
+                hist.item(str(sess), values=(f"0x{sess:04X}", hist.item(str(sess), 'values')[1],
+                                             *hist.item(str(sess), 'values')[2:4], t,
+                                             "" if hist.item(str(sess), 'values')[1] == t else "X"))
+                n = sum(1 for i in hist.get_children() if i and hist.item(i, 'values')[4] != "")
+                if n:
+                    ok = sum(1 for i in hist.get_children()
+                             if hist.item(i, 'values')[4] and hist.item(i, 'values')[1] == hist.item(i, 'values')[4])
+                    acc_lbl.config(text=f"accuracy: {ok}/{n}")
+
+    tk.Button(btns, text="Reprogram FPGA", command=do_reprogram).pack(side=tk.LEFT, padx=4, pady=4)
+    tk.Button(btns, text="Soft Reset (JTAG)", command=do_soft_reset).pack(side=tk.LEFT, padx=4)
+    tk.Button(btns, text="Clear", command=do_clear).pack(side=tk.LEFT, padx=4)
+    tk.Button(btns, text="Label sample", command=do_label).pack(side=tk.LEFT, padx=4)
+    tk.Button(btns, text="Quit", command=root.destroy).pack(side=tk.RIGHT, padx=4)
+
     q: queue.Queue = queue.Queue()
     stop = threading.Event()
-    t = threading.Thread(target=poller, args=(q, stop), daemon=True)
-    t.start()
-
-    seen = set()
+    threading.Thread(target=poller, args=(q, stop), daemon=True).start()
 
     def draw_frame(pixels):
-        # render the 14x14 frame at the LCD's 320x240 aspect: cell k spans
-        # the same pixel range as touch_frame_adapter's map_x/map_y thresholds
-        canvas.delete("all")
+        frame_cv.delete("all")
         cw, ch = (W_PX // 2) / N, (H_PX // 2) / N
         for r in range(N):
             for c in range(N):
                 v = pixels[r * N + c]
                 if v:
                     shade = 255 - min(v, 15) * 17
-                    canvas.create_rectangle(c * cw, r * ch, (c + 1) * cw, (r + 1) * ch,
-                                            fill=f"#{shade:02x}{shade:02x}{shade:02x}", outline="")
-
-    def draw_point(x, y):
-        # same 5x5 mark the LCD writer draws per touch point
-        s = SCALE
-        live.create_rectangle(x * s - 2 * s, y * s - 2 * s, x * s + 3 * s, y * s + 3 * s,
-                              fill="black", outline="")
+                    frame_cv.create_rectangle(c * cw, r * ch, (c + 1) * cw, (r + 1) * ch,
+                                              fill=f"#{shade:02x}{shade:02x}{shade:02x}", outline="")
 
     def pump():
         try:
             while True:
                 p = q.get_nowait()
-                if p["type"] == "point":
-                    draw_point(p["x"], p["y"])
-                elif p["type"] == "mirror":
+                t = p["type"]
+                if t == "point":
+                    s = SCALE
+                    live.create_rectangle(p["x"] * s - 2 * s, p["y"] * s - 2 * s,
+                                          p["x"] * s + 3 * s, p["y"] * s + 3 * s,
+                                          fill="black", outline="")
+                elif t == "mirror":
                     sess = p["session"]
-                    if sess in seen:
+                    if sess in state["seen"]:
                         continue
-                    seen.add(sess)
-                    live.delete("all")  # new submit = fresh stroke on LCD too
+                    state["seen"].add(sess)
+                    state["last_sess"] = sess
+                    live.delete("all")
                     draw_frame(p["pixels"])
-                    info.config(text=f"session 0x{sess:04X} - frame captured from FPGA")
-                    log(f"mirror session=0x{sess:04X} pixels={sum(1 for v in p['pixels'] if v)}")
-                    fdir = Path("D:/fpga/gui_frames")
-                    fdir.mkdir(exist_ok=True)
-                    (fdir / f"s{sess:04X}.txt").write_text(
-                        "".join(f"{v:X}" for v in p["pixels"]) + "\n")
-                    if MODEL is not None:
-                        w1, b1, w2, b2 = MODEL
-                        d, conf, margin, _ = predict_int(p["pixels"], w1, b1, w2, b2)
-                        pcpred.config(text=f"PC model: digit={d} conf={conf} margin={margin}")
-                elif p["type"] == "result":
+                    fdir = Path("D:/fpga/gui_frames"); fdir.mkdir(exist_ok=True)
+                    (fdir / f"s{sess:04X}.txt").write_text("".join(f"{v:X}" for v in p["pixels"]) + "\n")
+                    log(f"mirror session=0x{sess:04X} cells={sum(1 for v in p['pixels'] if v)}")
+                elif t == "result":
                     sess = p["session"]
-                    if sess in seen and any(s == sess for s in seen):
-                        pass
-                    seen.add(sess)
+                    state["seen"].add(sess)
+                    state["last_sess"] = sess
                     acc = "OK" if p["accepted"] else "rejected"
-                    result.config(text=f"digit = {p['digit']}   ({acc}, conf {p['confidence']}/255)")
-                elif p["type"] == "error":
-                    info.config(text="capture error (retrying): " + p["msg"][:80])
-                    log("UI error shown: " + p["msg"][:200])
+                    result.config(text=f"FPGA: digit={p['digit']} ({acc}, conf {p['confidence']})")
+                    hist.insert("", tk.END, iid=str(sess),
+                                values=(f"0x{sess:04X}", p["digit"], p["confidence"], p["margin"], "", ""))
+                    if MODEL is not None and (fdir := Path("D:/fpga/gui_frames")) and (fdir / f"s{sess:04X}.txt").exists():
+                        s = (fdir / f"s{sess:04X}.txt").read_text().strip()
+                        fr = [int(c, 16) for c in s]
+                        w1, b1, w2, b2 = MODEL
+                        d, c, m, _ = predict_int(fr, w1, b1, w2, b2)
+                        pcpred.config(text=f"PC model: digit={d} conf={c} margin={m}")
+                elif t == "error":
+                    logbox.insert(tk.END, "capture error (retrying): " + p["msg"][:100] + "\n")
+                    logbox.see(tk.END)
         except queue.Empty:
             pass
         root.after(100, pump)
 
+    def logpump():
+        try:
+            if LOG.exists():
+                lines = LOG.read_text().splitlines()[-6:]
+                logbox.delete("1.0", tk.END)
+                logbox.insert(tk.END, "\n".join(lines) + "\n")
+        except Exception:
+            pass
+        root.after(1000, logpump)
+
     root.after(100, pump)
-    root.protocol("WM_DELETE_WINDOW", lambda: (stop.set(), root.destroy()))
+    root.after(1000, logpump)
     root.mainloop()
     stop.set()
     return 0
