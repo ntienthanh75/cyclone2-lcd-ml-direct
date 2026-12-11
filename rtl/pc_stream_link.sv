@@ -12,7 +12,8 @@
 //           cycles_lo, cycles_hi, 0x3CC3, 3x 0x0000 pad -> 12 words
 //   (host->FPGA commands via the source port are not needed; finish/clear come
 //    from the joystick)
-module pc_stream_link #(parameter integer PACKETS_ENABLE = 1) (
+module pc_stream_link #(parameter integer PACKETS_ENABLE = 1,
+                       parameter integer ACK_WINDOW = 16) (
     input  logic        clk,
     input  logic        reset_n,
     // pipeline taps (same as the FX2 link)
@@ -54,6 +55,30 @@ module pc_stream_link #(parameter integer PACKETS_ENABLE = 1) (
             frame_ram[input_pixel_index] <= input_pixel;
     end
 
+    // 80x60 (4x4 downsampled) 1-bit DISPLAY frame for the PC: 304 x 16-bit
+    // words = 2 M4K blocks (explicit altsyncram: plain array with RMW would not
+    // infer to M4K). Port A: write (clear FSM or 3-cycle point RMW);
+    // port B: async-style registered read for the TX engine.
+    // Written from the live point stream, streamed as PKT_BIG chunks
+    // (0x5B5B, 156 words each, 2 chunks) after the 14x14 mirror on submit.
+    // ML core still only sees the 14x14 frame_ram.
+    logic [8:0]  big_clear_cnt;
+    logic        big_clearing;
+    wire [12:0] big_idx = ({3'b0, point_y[8:2]} << 6) + ({3'b0, point_y[8:2]} << 4)
+                           + {3'b0, point_x[8:2]};
+    // single-port RAM pattern (inferred as 2x M4K): registered read output
+    // big_q, plain writes only (RMW split over 3 cycles via big_wr_st)
+    logic [15:0] big_ram [0:303];
+    logic [15:0] big_q;
+    logic [8:0]  big_rd_addr;
+    logic        big_wr_we;
+    logic [8:0]  big_wr_addr;
+    logic [15:0] big_wr_data;
+    logic [1:0]  big_wr_st;
+    logic        big_rd_done;
+    wire big_pt_write = PACKETS_ENABLE && point_valid && point_x < 9'd320 && point_y < 9'd240
+                        && {point_y, point_x} != 18'd0;
+
     logic [15:0] session_q, frame_session;
     logic        frame_active;
     logic        res_done_p, mirror_done_p;
@@ -70,15 +95,35 @@ module pc_stream_link #(parameter integer PACKETS_ENABLE = 1) (
     end
 
     logic mirror_pending, frame_done;
+    logic big_pending, mirror_sent, big_done_p, big_adv_p;
+    logic [1:0] big_chunk;
     always_ff @(posedge clk or negedge reset_n) begin
         if (!reset_n) begin
             mirror_pending <= 1'b0; frame_done <= 1'b0;
-        end else if (mirror_done_p) begin
-            mirror_pending <= 1'b0; frame_done <= 1'b0;
-        end else if (stream_start && !frame_active) begin
-            mirror_pending <= 1'b1;
-        end else if (stream_done) begin
-            frame_done <= 1'b1;
+            big_pending <= 1'b0; mirror_sent <= 1'b0; big_done_p <= 1'b0; big_chunk <= 2'd0;
+            big_clearing <= 1'b1; big_clear_cnt <= 9'd0;
+        end else begin
+            big_done_p <= 1'b0;
+            if (big_adv_p) begin
+                if (big_chunk == 2'd1) big_done_p <= 1'b1;
+                else big_chunk <= big_chunk + 2'd1;
+            end
+            if (big_clearing) begin
+                if (big_clear_cnt == 9'd303) begin big_clearing <= 1'b0; big_clear_cnt <= 9'd0; end
+                else big_clear_cnt <= big_clear_cnt + 9'd1;
+            end else if (PACKETS_ENABLE && (joy_event[1] || joy_event[2])) begin
+                big_clearing <= 1'b1; big_clear_cnt <= 9'd0;
+            end else if (PACKETS_ENABLE && big_done_p) begin
+                big_clearing <= 1'b1; big_clear_cnt <= 9'd0;
+            end
+            if (mirror_done_p) begin
+                mirror_pending <= 1'b0; frame_done <= 1'b0; mirror_sent <= 1'b1;
+            end else if (stream_start && !frame_active) begin
+                mirror_pending <= 1'b1; big_pending <= 1'b1; big_chunk <= 2'd0;
+            end else if (stream_done) begin
+                frame_done <= 1'b1;
+            end
+            if (big_done_p) begin big_pending <= 1'b0; mirror_sent <= 1'b0; end
         end
     end
 
@@ -142,13 +187,17 @@ module pc_stream_link #(parameter integer PACKETS_ENABLE = 1) (
         end
     end
 
-    // ---- TX FSM: one packet word at a time, host-acked ----
+    // ---- TX FSM: one packet word at a time, host-acked with a window ----
+    // window_ok: FPGA may keep up to ACK_WINDOW words in flight (seq - ack_ss),
+    // the host acks in batches -> far fewer JTAG round trips per word.
     localparam ST_IDLE=2'd0, ST_SEND=2'd1;
     localparam [1:0] PKT_MIRROR=2'd0, PKT_RESULT=2'd1, PKT_POINT=2'd2, PKT_JOY=2'd3;
+    localparam [2:0] PKT_BIG=3'd4;
     logic [1:0]  st;
     logic [7:0]  count;      // word index in current packet
     logic [7:0]  total;
-    logic [1:0]  pkt;         // current packet type
+    logic [2:0]  pkt;         // current packet type
+    wire big_sending = (st == ST_SEND) && (pkt == 3'd4);
     logic [15:0] seq;
     logic [15:0] word_q;
     logic [7:0]  pix_ptr;
@@ -170,9 +219,14 @@ module pc_stream_link #(parameter integer PACKETS_ENABLE = 1) (
     logic [15:0] word_next;      // word at count+1
     logic [7:0]  pix_next;
     assign pix_next  = (pkt == PKT_MIRROR && count >= 8'd3) ? pix_ptr + 8'd2 : pix_ptr;
+    // windowed ack: allow up to ACK_WINDOW words in flight (seq - ack_ss)
+    wire [15:0] unacked = seq - ack_ss;
+    wire window_ok = (unacked < ACK_WINDOW[15:0]);
     // next word computed inline (avoid function-in-assign evaluation quirks)
     logic [7:0] cnext;
     assign cnext = count + 8'd1;
+    wire [8:0] big_word_idx = (big_chunk == 2'd1 ? 9'd152 : 9'd0) + (cnext - 8'd3);
+    wire [8:0] big_word_pf  = (big_chunk == 2'd1 ? 9'd152 : 9'd0) + (cnext - 8'd2); // prefetch 1 ahead
     always_comb begin
         word_next = 16'h0000;
         case (pkt)
@@ -200,6 +254,15 @@ module pc_stream_link #(parameter integer PACKETS_ENABLE = 1) (
                     default: word_next = {11'b0, joy_pressed, joy_ch};
                 endcase
             end
+            3'd4: begin // PKT_BIG: 80x60 display frame chunk (156 words)
+                case (cnext)
+                    8'd0:   word_next = 16'h5B5B;
+                    8'd1:   word_next = frame_session;
+                    8'd2:   word_next = {8'b0, big_chunk, 6'b0};
+                    8'd155: word_next = 16'hB5B5;
+                    default: word_next = (cnext >= 8'd3 && cnext <= 8'd154) ? big_q : 16'h0000;
+                endcase
+            end
             default: begin // PKT_RESULT
                 case (cnext)
                     8'd0:  word_next = 16'hC33C;
@@ -221,11 +284,32 @@ module pc_stream_link #(parameter integer PACKETS_ENABLE = 1) (
         if (!reset_n) begin
             st <= ST_IDLE; count <= 8'd0; total <= 8'd0; pkt <= PKT_MIRROR;
             seq <= 16'd0; word_q <= 16'h0000; pix_ptr <= 8'd0; p_rd <= 1'b0; joy_latched <= 8'd0;
-            res_done_p <= 1'b0; mirror_done_p <= 1'b0;
+            res_done_p <= 1'b0; mirror_done_p <= 1'b0; big_adv_p <= 1'b0;
+            big_q <= 16'h0000; big_rd_addr <= 9'd0; big_wr_we <= 1'b0; big_wr_addr <= 9'd0;
+            big_wr_data <= 16'h0000; big_wr_st <= 2'd0; big_rd_done <= 1'b0;
         end else begin
-            res_done_p <= 1'b0; mirror_done_p <= 1'b0; p_rd <= 1'b0;
+            res_done_p <= 1'b0; mirror_done_p <= 1'b0; p_rd <= 1'b0; big_adv_p <= 1'b0;
+            // single-port RAM: registered read + plain write (RMW over 3 cycles)
+            big_q <= big_ram[big_rd_addr];
+            if (big_clearing) begin
+                big_wr_st <= 2'd0; big_wr_we <= 1'b1; big_wr_addr <= big_clear_cnt; big_wr_data <= 16'h0000;
+            end else begin
+                case (big_wr_st)
+                    2'd0: if (big_pt_write && !big_sending) begin
+                            big_wr_st <= 2'd1; big_wr_we <= 1'b0;
+                            big_wr_addr <= big_idx[12:4]; big_rd_addr <= big_idx[12:4];
+                        end
+                    2'd1: begin big_wr_st <= 2'd2; big_wr_we <= 1'b0; end
+                    default: begin
+                        big_wr_st <= 2'd0; big_wr_we <= 1'b1;
+                        big_wr_data <= big_q | (16'h0001 << big_idx[3:0]);
+                    end
+                endcase
+            end
+            if (big_sending)
+                big_rd_addr <= big_word_pf; // prefetch: big_q lags one cycle behind
             if (joy_event != 8'd0) joy_latched <= joy_latched | joy_event;
-            if (st == ST_SEND && pkt == PKT_JOY && count + 8'd1 >= total && ack_ss == seq)
+            if (st == ST_SEND && pkt == PKT_JOY && count + 8'd1 >= total && window_ok)
                 joy_latched <= 8'd0;
             case (st)
                 ST_IDLE: begin
@@ -237,6 +321,11 @@ module pc_stream_link #(parameter integer PACKETS_ENABLE = 1) (
                         pkt <= PKT_MIRROR; total <= 8'd108; count <= 8'd0;
                         pix_ptr <= 8'd0;
                         word_q <= 16'h5AA5; seq <= seq + 16'd1;
+                        st <= ST_SEND;
+                    end else if (PACKETS_ENABLE && big_pending && mirror_sent) begin
+                        // after the 14x14 mirror: send the 80x60 display frame (2 chunks)
+                        pkt <= 3'd4; total <= 8'd156; count <= 8'd0;
+                        word_q <= 16'h5B5B; seq <= seq + 16'd1;
                         st <= ST_SEND;
                     end else if (joy_latched != 8'd0) begin
                         // joystick event packet: 0x4A4A, channel
@@ -251,16 +340,17 @@ module pc_stream_link #(parameter integer PACKETS_ENABLE = 1) (
                     end
                 end
                 ST_SEND: begin
-                    if (ack_ss == seq) begin
+                    if (window_ok) begin
                         if (count + 8'd1 >= total) begin
                             count <= 8'd0; st <= ST_IDLE;
                             if (pkt == PKT_MIRROR) mirror_done_p <= 1'b1;
                             else if (pkt == PKT_RESULT) res_done_p <= 1'b1;
+                            else if (pkt == 3'd4) big_adv_p <= 1'b1; // advance big frame chunk
                             else p_rd <= 1'b1; // pop the point after its last word
                         end else begin
                             count <= count + 8'd1;
                             pix_ptr <= pix_next;
-                            word_q <= word_next;
+                            word_q <= (pkt == 3'd4 && cnext >= 8'd3 && cnext <= 8'd154) ? big_q : word_next;
                             seq <= seq + 16'd1;
                         end
                     end

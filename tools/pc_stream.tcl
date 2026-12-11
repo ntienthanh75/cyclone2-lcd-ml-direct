@@ -39,6 +39,7 @@ if {$action eq "read"} {
     set fh [open $csv_path w]
     puts $fh "seq,word"
     set last -1
+    set last_ack -1
     set got 0
     set idle 0
     while {$got < $max_words && $idle < 300000} {
@@ -48,10 +49,15 @@ if {$action eq "read"} {
         set word [uint_bits [string range $b 16 31]]
         if {$seq != $last} {
             puts $fh "$seq,[format 0x%04X $word]"
-            write_source_data -instance_index $instance -value [source_bits $seq]
             set last $seq
             incr got
             set idle 0
+            # windowed ack: the FPGA allows ACK_WINDOW=16 words in flight;
+            # ack every 15 consumed words instead of every word
+            if {$last_ack < 0 || ($seq - $last_ack) >= 15} {
+                write_source_data -instance_index $instance -value [source_bits $seq]
+                set last_ack $seq
+            }
         } else {
             incr idle
         }
