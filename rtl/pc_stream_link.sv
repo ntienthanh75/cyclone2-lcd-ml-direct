@@ -75,7 +75,6 @@ module pc_stream_link #(parameter integer PACKETS_ENABLE = 1,
     logic [6:0]  big_wr_addr;
     logic [15:0] big_wr_data;
     logic [1:0]  big_wr_st;
-    logic        big_rd_done;
     wire big_pt_write = PACKETS_ENABLE && point_valid && point_x < 9'd320 && point_y < 9'd240
                         && {point_y, point_x} != 18'd0;
 
@@ -145,47 +144,16 @@ module pc_stream_link #(parameter integer PACKETS_ENABLE = 1,
             res_latch <= 1'b0;
     end
 
-    // ---- point FIFO (register file, depth 4): raw touch points live ----
-    logic        p_wr, p_rd, p_empty, p_full;
-    logic [17:0] p_q;
-    logic [17:0] p_buf [0:3];
-    logic [1:0]  wr_ptr, rd_ptr;
-    logic [2:0]  p_cnt;
-    logic [17:0] last_pt;   // last RECEIVED point (dedupe)
-    logic [15:0] since_tx;   // samples since last sent point (rate throttle)
-    assign p_empty = (p_cnt == 3'd0);
-    assign p_full  = (p_cnt >= 3'd2);
-    // dedupe + zero-filter + RATE decimation: a resting pen oscillates between
-    // clusters ~25-50 px apart, so ANY spatial threshold is defeated and the
-    // 4-deep FIFO overflows, dropping real stroke points (GUI showed only a dot).
-    // Rate-limit only: at ~10 kHz sample rate, 512 samples = ~20 points/s
-    // (~60 words/s) which the host-acked JTAG link sustains with headroom for
-    // the 108-word mirror + 12-word result packets. (0,0) garbage samples are
-    // dropped.
-    assign p_wr    = point_valid && !p_full && ({point_y, point_x} != last_pt)
-                    && ({point_y, point_x} != 18'd0) && (since_tx >= 16'd512);
-    assign p_q     = p_buf[rd_ptr];
-    always_ff @(posedge clk or negedge reset_n) begin
-        if (!reset_n) begin
-            wr_ptr <= 2'd0; rd_ptr <= 2'd0; p_cnt <= 3'd0; last_pt <= 18'h3FFFF;
-            since_tx <= 16'd0;
-        end else begin
-            if (p_wr) begin p_buf[wr_ptr] <= {point_y, point_x}; wr_ptr <= wr_ptr + 2'd1; last_pt <= {point_y, point_x}; end
-            if (point_valid && since_tx < 16'd512) since_tx <= since_tx + 16'd1;
-            if (p_rd) begin since_tx <= 16'd0; rd_ptr <= rd_ptr + 2'd1; end
-            case ({p_wr, p_rd})
-                2'b10: p_cnt <= p_cnt + 3'd1;
-                2'b01: p_cnt <= p_cnt - 3'd1;
-                default: ;
-            endcase
-        end
-    end
+    // Live point FIFO removed: the host-acked JTAG probe sustains only ~15
+    // words/s (~5 points/s), so live points could never show a dense stroke
+    // anyway. The PC gets the drawing as the 40x30 display frame (PKT_BIG)
+    // sent on submit. point_valid is still used to fill big_ram.
 
     // ---- TX FSM: one packet word at a time, host-acked with a window ----
     // window_ok: FPGA may keep up to ACK_WINDOW words in flight (seq - ack_ss),
     // the host acks in batches -> far fewer JTAG round trips per word.
     localparam ST_IDLE=2'd0, ST_SEND=2'd1;
-    localparam [1:0] PKT_MIRROR=2'd0, PKT_RESULT=2'd1, PKT_POINT=2'd2, PKT_JOY=2'd3;
+    localparam [1:0] PKT_MIRROR=2'd0, PKT_RESULT=2'd1, PKT_JOY=2'd3;
     localparam [2:0] PKT_BIG=3'd4;
     logic [1:0]  st;
     logic [7:0]  count;      // word index in current packet
@@ -237,13 +205,6 @@ module pc_stream_link #(parameter integer PACKETS_ENABLE = 1,
                     end
                 endcase
             end
-            PKT_POINT: begin
-                case (cnext)
-                    8'd0: word_next = 16'h5150;
-                    8'd1: word_next = {7'b0, p_q[8:0]};   // x
-                    default: word_next = {7'b0, p_q[17:9]}; // y
-                endcase
-            end
             PKT_JOY: begin
                 case (cnext)
                     8'd0: word_next = 16'h4A4A;
@@ -279,12 +240,11 @@ module pc_stream_link #(parameter integer PACKETS_ENABLE = 1,
     always_ff @(posedge clk or negedge reset_n) begin
         if (!reset_n) begin
             st <= ST_IDLE; count <= 8'd0; total <= 8'd0; pkt <= PKT_MIRROR;
-            seq <= 16'd0; word_q <= 16'h0000; pix_ptr <= 8'd0; p_rd <= 1'b0; joy_latched <= 8'd0;
-            res_done_p <= 1'b0; mirror_done_p <= 1'b0; 
+            seq <= 16'd0; word_q <= 16'h0000; pix_ptr <= 8'd0; joy_latched <= 8'd0;
+            res_done_p <= 1'b0; mirror_done_p <= 1'b0; big_done_p <= 1'b0;
             big_q <= 16'h0000; big_rd_addr <= 7'd0; big_wr_we <= 1'b0; big_wr_addr <= 7'd0;
-            big_wr_data <= 16'h0000; big_wr_st <= 2'd0; big_rd_done <= 1'b0;
         end else begin
-            res_done_p <= 1'b0; mirror_done_p <= 1'b0; p_rd <= 1'b0; 
+            res_done_p <= 1'b0; mirror_done_p <= 1'b0; big_done_p <= 1'b0;
             // single-port RAM: registered read + plain write (RMW over 3 cycles)
             big_q <= big_ram[big_rd_addr];
             if (big_wr_we) big_ram[big_wr_addr] <= big_wr_data;
@@ -329,11 +289,6 @@ module pc_stream_link #(parameter integer PACKETS_ENABLE = 1,
                         pkt <= PKT_JOY; total <= 8'd2; count <= 8'd0;
                         word_q <= 16'h4A4A; seq <= seq + 16'd1;
                         st <= ST_SEND;
-                    end else if (!p_empty) begin
-                        // live point packet: 0x5150, x, y
-                        pkt <= PKT_POINT; total <= 8'd3; count <= 8'd0;
-                        word_q <= 16'h5150; seq <= seq + 16'd1;
-                        st <= ST_SEND;
                     end
                 end
                 ST_SEND: begin
@@ -343,7 +298,6 @@ module pc_stream_link #(parameter integer PACKETS_ENABLE = 1,
                             if (pkt == PKT_MIRROR) mirror_done_p <= 1'b1;
                             else if (pkt == PKT_RESULT) res_done_p <= 1'b1;
                             else if (pkt == 3'd4) big_done_p <= 1'b1;
-                            else p_rd <= 1'b1; // pop the point after its last word
                         end else begin
                             count <= count + 8'd1;
                             pix_ptr <= pix_next;

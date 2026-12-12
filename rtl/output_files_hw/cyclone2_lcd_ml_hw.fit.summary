@@ -1,16 +1,16 @@
-Fitter Status : Successful - Sat Dec 12 09:54:49 2026
+Fitter Status : Successful - Sat Dec 12 10:27:49 2026
 Quartus II 64-Bit Version : 13.0.1 Build 232 06/12/2013 SP 1 SJ Web Edition
 Revision Name : cyclone2_lcd_ml_hw
 Top-level Entity Name : cyclone2_lcd_ml_hw
 Family : Cyclone II
 Device : EP2C5T144C8
 Timing Models : Final
-Total logic elements : 4,402 / 4,608 ( 96 % )
-    Total combinational functions : 4,320 / 4,608 ( 94 % )
-    Dedicated logic registers : 1,978 / 4,608 ( 43 % )
-Total registers : 1978
+Total logic elements : 4,428 / 4,608 ( 96 % )
+    Total combinational functions : 4,341 / 4,608 ( 94 % )
+    Dedicated logic registers : 1,911 / 4,608 ( 41 % )
+Total registers : 1911
 Total pins : 61 / 89 ( 69 % )
 Total virtual pins : 0
-Total memory bits : 55,888 / 119,808 ( 47 % )
+Total memory bits : 57,088 / 119,808 ( 48 % )
 Embedded Multiplier 9-bit elements : 5 / 26 ( 19 % )
 Total PLLs : 0 / 2 ( 0 % )
