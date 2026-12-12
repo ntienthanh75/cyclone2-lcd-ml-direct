@@ -64,8 +64,9 @@ module pc_stream_link #(parameter integer PACKETS_ENABLE = 1,
     // ML core still only sees the 14x14 frame_ram.
     logic [8:0]  big_clear_cnt;
     logic        big_clearing;
-    wire [12:0] big_idx = ({3'b0, point_y[8:2]} << 6) + ({3'b0, point_y[8:2]} << 4)
-                           + {3'b0, point_x[8:2]};
+    // same display orientation as the 14x14 frame (cell = (MAX-mx)*ROWS + my):
+    // stored as 80 rows x 60 cols, drawn by the GUI as pixels[r*60+c]
+    wire [12:0] big_idx = ({3'b0, ~point_x[8:2]} * 8'd60) + {4'b0, point_y[8:2]};
     // single-port RAM pattern (inferred as 2x M4K): registered read output
     // big_q, plain writes only (RMW split over 3 cycles via big_wr_st)
     logic [15:0] big_ram [0:303];  // 80x60 1-bit = 4800 bits = 2 M4K

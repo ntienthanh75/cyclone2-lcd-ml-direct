@@ -376,10 +376,10 @@ def main() -> int:
                         bits = bits[:4800]
                         fdir = Path("D:/fpga/gui_frames"); fdir.mkdir(exist_ok=True)
                         (fdir / f"big{sess:04X}.txt").write_text("".join(map(str, bits)) + "\n")
-                        s = W_PX / 80  # 80x60 scaled x4 -> 320x240 on the big canvas
-                        for r in range(60):
-                            row = bits[r * 80:(r + 1) * 80]
-                            for c in range(80):
+                        s = W_PX / 60  # 80 rows x 60 cols (display orientation) -> full canvas
+                        for r in range(80):
+                            row = bits[r * 60:(r + 1) * 60]
+                            for c in range(60):
                                 if row[c]:
                                     live.create_rectangle(c * s, r * s, (c + 1) * s, (r + 1) * s,
                                                           fill="black", outline="")
