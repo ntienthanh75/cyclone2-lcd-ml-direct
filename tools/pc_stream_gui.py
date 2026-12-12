@@ -18,6 +18,7 @@ Usage (from repo root):  python tools/pc_stream_gui.py
 
 import csv
 import datetime
+import os
 import queue
 import subprocess
 import sys
@@ -143,11 +144,13 @@ def split_packets(words: list) -> list:
 
 
 def poller(q: queue.Queue, stop: threading.Event):
-    tmp = Path(tempfile.gettempdir()) / "pc_stream_gui.csv"
+    import itertools
+    tmpgen = (Path(tempfile.gettempdir()) / f"pc_stream_gui_{os.getpid()}_{n}.csv"
+              for n in itertools.count())
     buf = []  # rolling buffer: packets may straddle capture boundaries
     while not stop.is_set():
         try:
-            words = capture_once(tmp)
+            words = capture_once(next(tmpgen))
             if not words:
                 continue  # idle link (timeout, no new words)
             buf += words
