@@ -119,16 +119,24 @@ def split_packets(words: list) -> list:
     packets, i = [], 0
     while i < len(words):
         w = words[i]
-        if w == MIRROR_MARKER and i + MIRROR_WORDS <= len(words):
+        if w == MIRROR_MARKER:
+            if i + MIRROR_WORDS > len(words): break
             packets.append(decode_packet(words[i:i + MIRROR_WORDS])); i += MIRROR_WORDS
-        elif w == RESULT_MARKER and i + RESULT_WORDS <= len(words):
+        elif w == RESULT_MARKER:
+            if i + RESULT_WORDS > len(words): break
             packets.append(decode_packet(words[i:i + RESULT_WORDS])); i += RESULT_WORDS
-        elif w == POINT_MARKER and i + 3 <= len(words):
+        elif w == POINT_MARKER:
+            if i + 3 > len(words): break
             packets.append({"type": "point", "x": words[i + 1] & 0x1FF, "y": words[i + 2] & 0x1FF})
             i += 3
-        elif w == 0x4A4A and i + 2 <= len(words):
+        elif w == 0x4A4A:
+            if i + 2 > len(words): break
             packets.append({"type": "joy", "ch": words[i + 1] & 0x3, "pressed": (words[i + 1] >> 2) & 1})
             i += 2
+        elif w == BIG_MARKER:
+            if i + BIG_WORDS > len(words): break
+            packets.append({"type": "big", "session": words[i + 1], "chunk": words[i + 2] & 0xFF,
+                            "words": words[i + 3:i + BIG_WORDS - 1]}); i += BIG_WORDS
         else:
             i += 1
     return packets
@@ -147,15 +155,20 @@ def poller(q: queue.Queue, stop: threading.Event):
             i = 0
             while i < len(buf):
                 w = buf[i]
-                if w == MIRROR_MARKER and i + MIRROR_WORDS <= len(buf):
+                if w == MIRROR_MARKER:
+                    if i + MIRROR_WORDS > len(buf): break  # wait for more words
                     packets.append(decode_packet(buf[i:i + MIRROR_WORDS])); i += MIRROR_WORDS
-                elif w == RESULT_MARKER and i + RESULT_WORDS <= len(buf):
+                elif w == RESULT_MARKER:
+                    if i + RESULT_WORDS > len(buf): break
                     packets.append(decode_packet(buf[i:i + RESULT_WORDS])); i += RESULT_WORDS
-                elif w == POINT_MARKER and i + 3 <= len(buf):
+                elif w == POINT_MARKER:
+                    if i + 3 > len(buf): break
                     packets.append({"type": "point", "x": buf[i + 1] & 0x1FF, "y": buf[i + 2] & 0x1FF}); i += 3
-                elif w == 0x4A4A and i + 2 <= len(buf):
+                elif w == 0x4A4A:
+                    if i + 2 > len(buf): break
                     packets.append({"type": "joy", "ch": buf[i + 1] & 0x3, "pressed": (buf[i + 1] >> 2) & 1}); i += 2
-                elif w == BIG_MARKER and i + BIG_WORDS <= len(buf):
+                elif w == BIG_MARKER:
+                    if i + BIG_WORDS > len(buf): break
                     packets.append({"type": "big", "session": buf[i + 1], "chunk": buf[i + 2] & 0xFF,
                                     "words": buf[i + 3:i + BIG_WORDS - 1]}); i += BIG_WORDS
                 else:
