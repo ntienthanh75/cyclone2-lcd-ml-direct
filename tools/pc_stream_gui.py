@@ -343,14 +343,14 @@ def main() -> int:
                     (fdir / f"full{sess:04X}.txt").write_text(
                         "".join(f"{v:X}" for row in state["bmp"] for v in row) + "\n")
                     # always stamp the upscaled 14x14 mirror onto the big canvas so
-                    # the GUI always shows the submitted image like the LCD.
-                    # Native LCD orientation: canvas x = LCD x, canvas y = LCD y;
-                    # frame cell (r,c) has r = 13-mapped_x, c = mapped_y.
-                    sx, sy = W_PX / N, H_PX / N
+                    # the GUI always shows the submitted image like the LCD as held
+                    # (portrait panel): upright, fitted+centered like the ML canvas.
+                    s = min(W_PX / N, H_PX / N)
+                    ox, oy = (W_PX - N * s) / 2, (H_PX - N * s) / 2
                     for r in range(N):
                         for c in range(N):
                             if p["pixels"][r * N + c]:
-                                live.create_rectangle((N - 1 - r) * sx, c * sy, (N - r) * sx, (c + 1) * sy,
+                                live.create_rectangle(ox + c * s, oy + r * s, ox + (c + 1) * s, oy + (r + 1) * s,
                                                       fill="#bbb", outline="")
                     log(f"mirror session=0x{sess:04X} cells={sum(1 for v in p['pixels'] if v)}")
                 elif t == "result":
@@ -387,14 +387,15 @@ def main() -> int:
                         bits = bits[:4800]
                         fdir = Path("D:/fpga/gui_frames"); fdir.mkdir(exist_ok=True)
                         (fdir / f"big{sess:04X}.txt").write_text("".join(map(str, bits)) + "\n")
-                        # 80 rows x 60 cols in NATIVE LCD orientation: canvas x = LCD x,
-                        # canvas y = LCD y; big row R = 79-(x>>2), col C = y>>2.
-                        sx, sy = W_PX / 80, H_PX / 60
+                        # 80 rows x 60 cols, upright (row->y, col->x) like the ML
+                        # canvas, fitted+centered in the big canvas
+                        s = min(W_PX / 60, H_PX / 80)
+                        ox, oy = (W_PX - 60 * s) / 2, (H_PX - 80 * s) / 2
                         for r in range(80):
                             row = bits[r * 60:(r + 1) * 60]
                             for c in range(60):
                                 if row[c]:
-                                    live.create_rectangle((79 - r) * sx, c * sy, (80 - r) * sx, (c + 1) * sy,
+                                    live.create_rectangle(ox + c * s, oy + r * s, ox + (c + 1) * s, oy + (r + 1) * s,
                                                           fill="black", outline="")
                         # PC-side filter: big 80x60 frame -> 14x14 in FPGA cell order
                         # (cell = (13-mx)*14+my; big row R ~ x=(79-R)*4, col C ~ y=C*4)
