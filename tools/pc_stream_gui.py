@@ -392,7 +392,7 @@ def main() -> int:
                         for r in range(80):
                             for c in range(60):
                                 if bits[r * 60 + c]:
-                                    x = (127 - r) * 4 + 2  # big row R = ~point_x[8:2] = 127-(x>>2)
+                                    x = (79 - r) * 4 + 2  # big row R = 79-(x>>2)
                                     y = c * 4 + 2
                                     mx = min(13, x * 14 // 320)
                                     my = min(13, y * 14 // 240)
