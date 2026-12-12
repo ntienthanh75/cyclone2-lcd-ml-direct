@@ -1,5 +1,5 @@
 Flow report for cyclone2_lcd_ml_hw
-Sat Dec 12 11:30:39 2026
+Sat Dec 12 15:11:07 2026
 Quartus II 64-Bit Version 13.0.1 Build 232 06/12/2013 Service Pack 1 SJ Web Edition
 
 
@@ -40,14 +40,14 @@ applicable agreement for further details.
 +--------------------------------------------------------------------------------------+
 ; Flow Summary                                                                         ;
 +------------------------------------+-------------------------------------------------+
-; Flow Status                        ; Successful - Sat Dec 12 11:30:35 2026           ;
+; Flow Status                        ; Successful - Sat Dec 12 15:11:01 2026           ;
 ; Quartus II 64-Bit Version          ; 13.0.1 Build 232 06/12/2013 SP 1 SJ Web Edition ;
 ; Revision Name                      ; cyclone2_lcd_ml_hw                              ;
 ; Top-level Entity Name              ; cyclone2_lcd_ml_hw                              ;
 ; Family                             ; Cyclone II                                      ;
 ; Device                             ; EP2C5T144C8                                     ;
 ; Timing Models                      ; Final                                           ;
-; Total logic elements               ; 4,520 / 4,608 ( 98 % )                          ;
+; Total logic elements               ; 4,515 / 4,608 ( 98 % )                          ;
 ;     Total combinational functions  ; 4,425 / 4,608 ( 96 % )                          ;
 ;     Dedicated logic registers      ; 1,918 / 4,608 ( 42 % )                          ;
 ; Total registers                    ; 1918                                            ;
@@ -64,7 +64,7 @@ applicable agreement for further details.
 +-------------------+---------------------+
 ; Option            ; Setting             ;
 +-------------------+---------------------+
-; Start date & time ; 12/12/2026 11:29:52 ;
+; Start date & time ; 12/12/2026 15:09:51 ;
 ; Main task         ; Compilation         ;
 ; Revision Name     ; cyclone2_lcd_ml_hw  ;
 +-------------------+---------------------+
@@ -75,7 +75,7 @@ applicable agreement for further details.
 +--------------------------+--------------------------------+---------------+-------------+------------+
 ; Assignment Name          ; Value                          ; Default Value ; Entity Name ; Section Id ;
 +--------------------------+--------------------------------+---------------+-------------+------------+
-; COMPILER_SIGNATURE_ID    ; 53447173696452.179707139125644 ; --            ; --          ; --         ;
+; COMPILER_SIGNATURE_ID    ; 53447173696452.179708459014144 ; --            ; --          ; --         ;
 ; NUM_PARALLEL_PROCESSORS  ; 2                              ; --            ; --          ; --         ;
 ; PROJECT_OUTPUT_DIRECTORY ; output_files_hw                ; --            ; --          ; --         ;
 +--------------------------+--------------------------------+---------------+-------------+------------+
@@ -86,11 +86,11 @@ applicable agreement for further details.
 +---------------------------+--------------+-------------------------+---------------------+------------------------------------+
 ; Module Name               ; Elapsed Time ; Average Processors Used ; Peak Virtual Memory ; Total CPU Time (on all processors) ;
 +---------------------------+--------------+-------------------------+---------------------+------------------------------------+
-; Analysis & Synthesis      ; 00:00:24     ; 1.0                     ; 4686 MB             ; 00:00:23                           ;
-; Fitter                    ; 00:00:15     ; 1.2                     ; 4948 MB             ; 00:00:16                           ;
-; Assembler                 ; 00:00:01     ; 1.0                     ; 4573 MB             ; 00:00:01                           ;
-; TimeQuest Timing Analyzer ; 00:00:03     ; 1.0                     ; 4630 MB             ; 00:00:02                           ;
-; Total                     ; 00:00:43     ; --                      ; --                  ; 00:00:42                           ;
+; Analysis & Synthesis      ; 00:00:42     ; 1.0                     ; 4690 MB             ; 00:00:28                           ;
+; Fitter                    ; 00:00:23     ; 1.2                     ; 4948 MB             ; 00:00:20                           ;
+; Assembler                 ; 00:00:03     ; 1.0                     ; 4577 MB             ; 00:00:02                           ;
+; TimeQuest Timing Analyzer ; 00:00:05     ; 1.0                     ; 4628 MB             ; 00:00:02                           ;
+; Total                     ; 00:01:13     ; --                      ; --                  ; 00:00:52                           ;
 +---------------------------+--------------+-------------------------+---------------------+------------------------------------+
 
 

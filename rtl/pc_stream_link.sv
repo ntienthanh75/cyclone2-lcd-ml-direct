@@ -282,7 +282,7 @@ module pc_stream_link #(parameter integer PACKETS_ENABLE = 1,
                         st <= ST_SEND;
                     end else if (PACKETS_ENABLE && big_pending && mirror_sent) begin
                         // after the 14x14 mirror: send the 80x60 display frame (2 chunks)
-                        pkt <= 3'd4; total <= 8'd156; count <= 8'd0; big_chunk <= 2'd0;
+                        pkt <= 3'd4; total <= 8'd156; count <= 8'd0;
                         word_q <= 16'h5B5B; seq <= seq + 16'd1;
                         st <= ST_SEND;
                     end else if (joy_latched != 8'd0) begin
@@ -299,7 +299,7 @@ module pc_stream_link #(parameter integer PACKETS_ENABLE = 1,
                             if (pkt == PKT_MIRROR) mirror_done_p <= 1'b1;
                             else if (pkt == PKT_RESULT) res_done_p <= 1'b1;
                             else if (pkt == 3'd4) begin
-                                if (big_chunk == 2'd1) big_done_p <= 1'b1;
+                                if (big_chunk == 2'd1) begin big_done_p <= 1'b1; big_chunk <= 2'd0; end
                                 else big_chunk <= big_chunk + 2'd1;
                             end
                         end else begin
