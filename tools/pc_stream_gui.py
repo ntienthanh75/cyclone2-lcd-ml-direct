@@ -407,8 +407,14 @@ def main() -> int:
                         if MODEL is not None:
                             w1, b1, w2, b2 = MODEL
                             d, cf, m, _ = predict_int(pc, w1, b1, w2, b2)
-                            pcpred.config(text=f"PC model: digit={d} conf={cf} margin={m}")
-                            log(f"PC-filter frame session=0x{sess:04X} cells={sum(1 for v in pc if v)} pred={d} conf={cf}")
+                            log(f"PC-filter(80x60) session=0x{sess:04X} cells={sum(1 for v in pc if v)} pred={d} conf={cf}")
+                            # authoritative PC cross-check: run the same MIFs on the
+                            # 14x14 mirror (the exact frame the FPGA ML core consumed)
+                            sf = fdir / f"s{sess:04X}.txt"
+                            if sf.exists():
+                                fr = [int(c, 16) for c in sf.read_text().strip()]
+                                d2, c2, m2, _ = predict_int(fr, w1, b1, w2, b2)
+                                pcpred.config(text=f"PC model: digit={d2} conf={c2} margin={m2}")
                         log(f"RX big frame session=0x{sess:04X} cells={sum(bits)}")
                 elif t == "joy":
                     logbox.insert(tk.END, "joystick k%d %s\n" % (p["ch"] + 1, "pressed" if p["pressed"] else "released"))
