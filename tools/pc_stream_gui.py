@@ -88,7 +88,7 @@ def capture_once(out: Path) -> list:
         if out.exists():
             try:
                 with open(out, newline="") as fh:
-                    return [int(r["word"], 16) for r in csv.DictReader(fh)]
+                    return [(int(r["seq"]), int(r["word"], 16)) for r in csv.DictReader(fh)]
             except Exception:
                 pass
         return []
@@ -96,7 +96,7 @@ def capture_once(out: Path) -> list:
         log("capture failed: " + " | ".join(res.stdout[-300:].splitlines()))
         raise RuntimeError(res.stdout[-300:] or "quartus_stp failed")
     with open(out, newline="") as fh:
-        return [int(r["word"], 16) for r in csv.DictReader(fh)]
+        return [(int(r["seq"]), int(r["word"], 16)) for r in csv.DictReader(fh)]
 
 
 def write_source(value: int):
@@ -149,6 +149,7 @@ def poller(q: queue.Queue, stop: threading.Event):
               for n in itertools.count())
     buf = []  # rolling buffer: packets may straddle capture boundaries
     stuck = 0  # polls with no parse progress while head marker is incomplete
+    last_seq = -1
     while not stop.is_set():
         try:
             words = capture_once(next(tmpgen))
@@ -163,7 +164,13 @@ def poller(q: queue.Queue, stop: threading.Event):
                         stuck = 0
                 continue
             stuck = 0  # words are flowing; a partial packet at head may still complete
-            buf += words
+            if last_seq >= 0 and words[0][0] < last_seq:
+                # FPGA was reset (soft reset / reprogram): seq restarted, any
+                # buffered partial packet is stale -> drop the whole buffer
+                log("poller: seq wrapped (%d -> %d), flushing buffer" % (last_seq, words[0][0]))
+                buf = []
+            last_seq = words[-1][0]
+            buf += [w for _, w in words]
             packets = []
             i = 0
             while i < len(buf):
