@@ -135,7 +135,7 @@ def split_packets(words: list) -> list:
             i += 2
         elif w == BIG_MARKER:
             if i + BIG_WORDS > len(words): break
-            packets.append({"type": "big", "session": words[i + 1], "chunk": words[i + 2] & 0xFF,
+            packets.append({"type": "big", "session": words[i + 1], "chunk": (words[i + 2] >> 6) & 0x3,
                             "words": words[i + 3:i + BIG_WORDS - 1]}); i += BIG_WORDS
         else:
             i += 1
@@ -169,7 +169,7 @@ def poller(q: queue.Queue, stop: threading.Event):
                     packets.append({"type": "joy", "ch": buf[i + 1] & 0x3, "pressed": (buf[i + 1] >> 2) & 1}); i += 2
                 elif w == BIG_MARKER:
                     if i + BIG_WORDS > len(buf): break
-                    packets.append({"type": "big", "session": buf[i + 1], "chunk": buf[i + 2] & 0xFF,
+                    packets.append({"type": "big", "session": buf[i + 1], "chunk": (buf[i + 2] >> 6) & 0x3,
                                     "words": buf[i + 3:i + BIG_WORDS - 1]}); i += BIG_WORDS
                 else:
                     i += 1
