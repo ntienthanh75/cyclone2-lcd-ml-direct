@@ -62,17 +62,17 @@ module pc_stream_link #(parameter integer PACKETS_ENABLE = 1,
     // Written from the live point stream, streamed as PKT_BIG chunks
     // (0x5B5B, single 79-word packet) after the 14x14 mirror on submit.
     // ML core still only sees the 14x14 frame_ram.
-    logic [6:0]  big_clear_cnt;
+    logic [8:0]  big_clear_cnt;
     logic        big_clearing;
-    wire [10:0] big_idx = ({4'b0, point_y[8:3]} << 5) + ({4'b0, point_y[8:3]} << 3)
-                           + {4'b0, point_x[8:3]};
+    wire [12:0] big_idx = ({3'b0, point_y[8:2]} << 6) + ({3'b0, point_y[8:2]} << 4)
+                           + {3'b0, point_x[8:2]};
     // single-port RAM pattern (inferred as 2x M4K): registered read output
     // big_q, plain writes only (RMW split over 3 cycles via big_wr_st)
-    logic [15:0] big_ram [0:74];  // 40x30 1-bit = 1200 bits = 1 M4K
+    logic [15:0] big_ram [0:303];  // 80x60 1-bit = 4800 bits = 2 M4K
     logic [15:0] big_q;
-    logic [6:0]  big_rd_addr;
+    logic [8:0]  big_rd_addr;
     logic        big_wr_we;
-    logic [6:0]  big_wr_addr;
+    logic [8:0]  big_wr_addr;
     logic [15:0] big_wr_data;
     logic [1:0]  big_wr_st;
     wire big_pt_write = PACKETS_ENABLE && point_valid && point_x < 9'd320 && point_y < 9'd240
@@ -99,15 +99,15 @@ module pc_stream_link #(parameter integer PACKETS_ENABLE = 1,
         if (!reset_n) begin
             mirror_pending <= 1'b0; frame_done <= 1'b0;
             big_pending <= 1'b0; mirror_sent <= 1'b0;
-            big_clearing <= 1'b1; big_clear_cnt <= 7'd0;
+            big_clearing <= 1'b1; big_clear_cnt <= 9'd0;
         end else begin
             if (big_clearing) begin
-                if (big_clear_cnt == 7'd74) begin big_clearing <= 1'b0; big_clear_cnt <= 7'd0; end
-                else big_clear_cnt <= big_clear_cnt + 7'd1;
+                if (big_clear_cnt == 9'd303) begin big_clearing <= 1'b0; big_clear_cnt <= 9'd0; end
+                else big_clear_cnt <= big_clear_cnt + 9'd1;
             end else if (PACKETS_ENABLE && (joy_event[1] || joy_event[2])) begin
-                big_clearing <= 1'b1; big_clear_cnt <= 7'd0;
+                big_clearing <= 1'b1; big_clear_cnt <= 9'd0;
             end else if (PACKETS_ENABLE && big_done_p) begin
-                big_clearing <= 1'b1; big_clear_cnt <= 7'd0;
+                big_clearing <= 1'b1; big_clear_cnt <= 9'd0;
             end
             if (mirror_done_p) begin
                 mirror_pending <= 1'b0; frame_done <= 1'b0; mirror_sent <= 1'b1;
@@ -159,6 +159,7 @@ module pc_stream_link #(parameter integer PACKETS_ENABLE = 1,
     logic [7:0]  count;      // word index in current packet
     logic [7:0]  total;
     logic [2:0]  pkt;         // current packet type
+    logic [1:0]  big_chunk;   // which 156-word chunk of the 80x60 frame is being sent
     wire big_sending = (st == ST_SEND) && (pkt == 3'd4);
     logic [15:0] seq;
     logic [15:0] word_q;
@@ -189,8 +190,8 @@ module pc_stream_link #(parameter integer PACKETS_ENABLE = 1,
     // next word computed inline (avoid function-in-assign evaluation quirks)
     logic [7:0] cnext;
     assign cnext = count + 8'd1;
-    wire [6:0] big_word_idx = cnext - 8'd3;
-    wire [6:0] big_word_pf  = cnext - 8'd2; // prefetch 1 ahead
+    wire [8:0] big_word_idx = (big_chunk == 2'd1 ? 9'd152 : 9'd0) + (cnext - 8'd3);
+    wire [8:0] big_word_pf  = (big_chunk == 2'd1 ? 9'd152 : 9'd0) + (cnext - 8'd2); // prefetch 1 ahead
     always_comb begin
         word_next = 16'h0000;
         case (pkt)
@@ -211,13 +212,13 @@ module pc_stream_link #(parameter integer PACKETS_ENABLE = 1,
                     default: word_next = {11'b0, joy_pressed, joy_ch};
                 endcase
             end
-            3'd4: begin // PKT_BIG: 40x30 display frame, single 79-word packet
+            3'd4: begin // PKT_BIG: 80x60 display frame, 2 chunks x 156 words
                 case (cnext)
                     8'd0:  word_next = 16'h5B5B;
                     8'd1:  word_next = frame_session;
-                    8'd2:  word_next = 16'h0000;
-                    8'd78: word_next = 16'hB5B5;
-                    default: word_next = (cnext >= 8'd3 && cnext <= 8'd77) ? big_q : 16'h0000;
+                    8'd2:  word_next = {8'b0, big_chunk, 6'b0};
+                    8'd155: word_next = 16'hB5B5;
+                    default: word_next = (cnext >= 8'd3 && cnext <= 8'd154) ? big_q : 16'h0000;
                 endcase
             end
             default: begin // PKT_RESULT
@@ -241,8 +242,8 @@ module pc_stream_link #(parameter integer PACKETS_ENABLE = 1,
         if (!reset_n) begin
             st <= ST_IDLE; count <= 8'd0; total <= 8'd0; pkt <= PKT_MIRROR;
             seq <= 16'd0; word_q <= 16'h0000; pix_ptr <= 8'd0; joy_latched <= 8'd0;
-            res_done_p <= 1'b0; mirror_done_p <= 1'b0; big_done_p <= 1'b0;
-            big_q <= 16'h0000; big_rd_addr <= 7'd0; big_wr_we <= 1'b0; big_wr_addr <= 7'd0;
+            res_done_p <= 1'b0; mirror_done_p <= 1'b0; big_done_p <= 1'b0; big_chunk <= 2'd0;
+            big_q <= 16'h0000; big_rd_addr <= 9'd0; big_wr_we <= 1'b0; big_wr_addr <= 9'd0;
         end else begin
             res_done_p <= 1'b0; mirror_done_p <= 1'b0; big_done_p <= 1'b0;
             // single-port RAM: registered read + plain write (RMW over 3 cycles)
@@ -254,7 +255,7 @@ module pc_stream_link #(parameter integer PACKETS_ENABLE = 1,
                 case (big_wr_st)
                     2'd0: if (big_pt_write && !big_sending) begin
                             big_wr_st <= 2'd1; big_wr_we <= 1'b0;
-                            big_wr_addr <= big_idx[10:4]; big_rd_addr <= big_idx[10:4];
+                            big_wr_addr <= big_idx[12:4]; big_rd_addr <= big_idx[12:4];
                         end
                     2'd1: begin big_wr_st <= 2'd2; big_wr_we <= 1'b0; end
                     default: begin
@@ -281,7 +282,7 @@ module pc_stream_link #(parameter integer PACKETS_ENABLE = 1,
                         st <= ST_SEND;
                     end else if (PACKETS_ENABLE && big_pending && mirror_sent) begin
                         // after the 14x14 mirror: send the 80x60 display frame (2 chunks)
-                        pkt <= 3'd4; total <= 8'd79; count <= 8'd0;
+                        pkt <= 3'd4; total <= 8'd156; count <= 8'd0; big_chunk <= 2'd0;
                         word_q <= 16'h5B5B; seq <= seq + 16'd1;
                         st <= ST_SEND;
                     end else if (joy_latched != 8'd0) begin
@@ -297,11 +298,14 @@ module pc_stream_link #(parameter integer PACKETS_ENABLE = 1,
                             count <= 8'd0; st <= ST_IDLE;
                             if (pkt == PKT_MIRROR) mirror_done_p <= 1'b1;
                             else if (pkt == PKT_RESULT) res_done_p <= 1'b1;
-                            else if (pkt == 3'd4) big_done_p <= 1'b1;
+                            else if (pkt == 3'd4) begin
+                                if (big_chunk == 2'd1) big_done_p <= 1'b1;
+                                else big_chunk <= big_chunk + 2'd1;
+                            end
                         end else begin
                             count <= count + 8'd1;
                             pix_ptr <= pix_next;
-                            word_q <= (pkt == 3'd4 && cnext >= 8'd3 && cnext <= 8'd77) ? big_q : word_next;
+                            word_q <= (pkt == 3'd4 && cnext >= 8'd3 && cnext <= 8'd154) ? big_q : word_next;
                             seq <= seq + 16'd1;
                         end
                     end

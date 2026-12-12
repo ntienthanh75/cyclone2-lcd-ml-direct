@@ -44,7 +44,7 @@ W_PX, H_PX = int(320 * SCALE), int(240 * SCALE)
 WORDS = 132
 POINT_MARKER = 0x5150
 BIG_MARKER = 0x5B5B
-BIG_WORDS = 79    # 0x5B5B, session, chunk, 75 pixel words, 0xB5B5 (40x30 1-bit frame)
+BIG_WORDS = 156   # 0x5B5B, session, chunk, 152 pixel words, 0xB5B5 (80x60 1-bit frame, 2 chunks)
 
 
 def downsample_1414(bitmap) -> list:
@@ -365,21 +365,25 @@ def main() -> int:
                         pcpred.config(text=f"PC model: digit={d} conf={c} margin={m}")
                 elif t == "big":
                     sess = p["session"]
-                    bits = []
-                    for wd in p["words"]:
-                        for b in range(16):
-                            bits.append((wd >> b) & 1)
-                    bits = bits[:1200]  # 40x30
-                    fdir = Path("D:/fpga/gui_frames"); fdir.mkdir(exist_ok=True)
-                    (fdir / f"big{sess:04X}.txt").write_text("".join(map(str, bits)) + "\n")
-                    s = W_PX / 40  # 40x30 scaled x8 -> 320x240 on the big canvas
-                    for r in range(30):
-                        row = bits[r * 40:(r + 1) * 40]
-                        for c in range(40):
-                            if row[c]:
-                                live.create_rectangle(c * s, r * s, (c + 1) * s, (r + 1) * s,
-                                                      fill="black", outline="")
-                    log(f"RX big frame session=0x{sess:04X} cells={sum(bits)}")
+                    chunks = state.setdefault("big_chunks", {}).setdefault(sess, {})
+                    chunks[p["chunk"]] = p["words"]
+                    if len(chunks) == 2:  # both 80x60 chunks received -> assemble and draw
+                        bits = []
+                        for ch in (0, 1):
+                            for wd in chunks[ch]:
+                                for b in range(16):
+                                    bits.append((wd >> b) & 1)
+                        bits = bits[:4800]
+                        fdir = Path("D:/fpga/gui_frames"); fdir.mkdir(exist_ok=True)
+                        (fdir / f"big{sess:04X}.txt").write_text("".join(map(str, bits)) + "\n")
+                        s = W_PX / 80  # 80x60 scaled x4 -> 320x240 on the big canvas
+                        for r in range(60):
+                            row = bits[r * 80:(r + 1) * 80]
+                            for c in range(80):
+                                if row[c]:
+                                    live.create_rectangle(c * s, r * s, (c + 1) * s, (r + 1) * s,
+                                                          fill="black", outline="")
+                        log(f"RX big frame session=0x{sess:04X} cells={sum(bits)}")
                 elif t == "joy":
                     logbox.insert(tk.END, "joystick k%d %s\n" % (p["ch"] + 1, "pressed" if p["pressed"] else "released"))
                     logbox.see(tk.END)
