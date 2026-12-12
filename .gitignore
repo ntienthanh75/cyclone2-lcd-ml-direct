@@ -22,3 +22,6 @@ verification/work*/
 **/__pycache__/
 # recovery snapshots contain ModelSim binaries, not source
 artifacts/recovery/
+
+# train_ml.py MIF backups
+artifacts/backup-*/
