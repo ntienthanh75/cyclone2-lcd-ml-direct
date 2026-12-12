@@ -52,12 +52,10 @@ if {$action eq "read"} {
             set last $seq
             incr got
             set idle 0
-            # windowed ack: the FPGA allows ACK_WINDOW=16 words in flight;
-            # ack every 15 consumed words instead of every word
-            if {$last_ack < 0 || ($seq - $last_ack) >= 15} {
-                write_source_data -instance_index $instance -value [source_bits $seq]
-                set last_ack $seq
-            }
+            # per-word ack: the probe exposes only the latest sample, so the FPGA
+            # must wait for ack == seq before advancing (no host-side buffer)
+            write_source_data -instance_index $instance -value [source_bits $seq]
+            set last_ack $seq
         } else {
             incr idle
         }

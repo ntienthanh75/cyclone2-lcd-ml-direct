@@ -220,8 +220,10 @@ module pc_stream_link #(parameter integer PACKETS_ENABLE = 1,
     logic [7:0]  pix_next;
     assign pix_next  = (pkt == PKT_MIRROR && count >= 8'd3) ? pix_ptr + 8'd2 : pix_ptr;
     // windowed ack: allow up to ACK_WINDOW words in flight (seq - ack_ss)
-    wire [15:0] unacked = seq - ack_ss;
-    wire window_ok = (unacked < ACK_WINDOW[15:0]);
+    // NOTE: windowed ack does NOT work with this probe: the host sees only the
+    // latest sample (no buffer), so sending ahead of the host read just loses
+    // words. Per-word ack (ack_ss == seq) is required.
+    wire window_ok = (ack_ss == seq);
     // next word computed inline (avoid function-in-assign evaluation quirks)
     logic [7:0] cnext;
     assign cnext = count + 8'd1;
