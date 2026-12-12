@@ -331,19 +331,14 @@ def main() -> int:
                         "".join(f"{v:X}" for row in state["bmp"] for v in row) + "\n")
                     # always stamp the upscaled 14x14 mirror onto the big canvas so
                     # the GUI always shows the submitted image like the LCD
-                    s = W_PX / N
+                    # (fit the 14x14 into the canvas, upright, centered)
+                    s = min(W_PX / N, H_PX / N)
+                    ox, oy = (W_PX - N * s) / 2, (H_PX - N * s) / 2
                     for r in range(N):
                         for c in range(N):
                             if p["pixels"][r * N + c]:
-                                live.create_rectangle(c * s, r * s, (c + 1) * s, (r + 1) * s,
+                                live.create_rectangle(ox + c * s, oy + r * s, ox + (c + 1) * s, oy + (r + 1) * s,
                                                       fill="#bbb", outline="")
-                    # PC-side filter: full-res 320x240 bitmap -> 14x14 area-average
-                    pc_frame = downsample_1414(state["bmp"])
-                    (fdir / f"pc{sess:04X}.txt").write_text("".join(f"{v:X}" for v in pc_frame) + "\n")
-                    if MODEL is not None:
-                        w1, b1, w2, b2 = MODEL
-                        d, c, m, _ = predict_int(pc_frame, w1, b1, w2, b2)
-                        log(f"PC-filter frame session=0x{sess:04X} cells={sum(1 for v in pc_frame if v)} pred={d} conf={c}")
                     log(f"mirror session=0x{sess:04X} cells={sum(1 for v in p['pixels'] if v)}")
                 elif t == "result":
                     sess = p["session"]
@@ -379,13 +374,32 @@ def main() -> int:
                         bits = bits[:4800]
                         fdir = Path("D:/fpga/gui_frames"); fdir.mkdir(exist_ok=True)
                         (fdir / f"big{sess:04X}.txt").write_text("".join(map(str, bits)) + "\n")
-                        s = W_PX / 60  # 80 rows x 60 cols (display orientation) -> full canvas
+                        # 80 rows x 60 cols, upright (row->y, col->x), fitted+centered in canvas
+                        s = min(W_PX / 60, H_PX / 80)
+                        ox, oy = (W_PX - 60 * s) / 2, (H_PX - 80 * s) / 2
                         for r in range(80):
                             row = bits[r * 60:(r + 1) * 60]
                             for c in range(60):
                                 if row[c]:
-                                    live.create_rectangle(c * s, r * s, (c + 1) * s, (r + 1) * s,
+                                    live.create_rectangle(ox + c * s, oy + r * s, ox + (c + 1) * s, oy + (r + 1) * s,
                                                           fill="black", outline="")
+                        # PC-side filter: big 80x60 frame -> 14x14 in FPGA cell order
+                        # (cell = (13-mx)*14+my; big row R ~ x=(79-R)*4, col C ~ y=C*4)
+                        pc = [0] * 196
+                        for r in range(80):
+                            for c in range(60):
+                                if bits[r * 60 + c]:
+                                    x = (127 - r) * 4 + 2  # big row R = ~point_x[8:2] = 127-(x>>2)
+                                    y = c * 4 + 2
+                                    mx = min(13, x * 14 // 320)
+                                    my = min(13, y * 14 // 240)
+                                    pc[(13 - mx) * 14 + my] = 15
+                        (fdir / f"pc{sess:04X}.txt").write_text("".join(f"{v:X}" for v in pc) + "\n")
+                        if MODEL is not None:
+                            w1, b1, w2, b2 = MODEL
+                            d, cf, m, _ = predict_int(pc, w1, b1, w2, b2)
+                            pcpred.config(text=f"PC model: digit={d} conf={cf} margin={m}")
+                            log(f"PC-filter frame session=0x{sess:04X} cells={sum(1 for v in pc if v)} pred={d} conf={cf}")
                         log(f"RX big frame session=0x{sess:04X} cells={sum(bits)}")
                 elif t == "joy":
                     logbox.insert(tk.END, "joystick k%d %s\n" % (p["ch"] + 1, "pressed" if p["pressed"] else "released"))

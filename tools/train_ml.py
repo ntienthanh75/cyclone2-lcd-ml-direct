@@ -13,7 +13,7 @@ A,B are grid-searched so the integer model matches the float model best.
 Usage: python tools/train_ml.py [--epochs 4000] [--out artifacts]
 Backs up existing artifacts/*.mif to artifacts/backup-<ts>/ first.
 """
-import argparse, csv, datetime, shutil
+import argparse, csv, datetime, re, shutil
 from pathlib import Path
 import numpy as np
 
@@ -67,6 +67,20 @@ def mirror_frames_from_csv(path):
     return out
 
 
+def real_txt_frames():
+    """Real 14x14 mirror captures saved as D:/fpga/real_<label>_<n>.txt
+    (196 hex nibbles, frame-index order, already upright -- NO rot90)."""
+    out = []
+    for f in sorted(Path("D:/fpga").glob("real_*.txt")):
+        m = re.match(r"real_(\d+)_", f.name)
+        if not m:
+            continue
+        px = [int(c, 16) for c in f.read_text().strip() if c in "0123456789ABCDEF"]
+        if len(px) >= 196 and sum(px[:196]) > 20:
+            out.append((np.array(px[:196], dtype=np.float64), int(m.group(1))))
+    return out
+
+
 def build_dataset():
     X, Y = [], []
     ddir = Path("D:/fpga")
@@ -74,15 +88,21 @@ def build_dataset():
     for f in sorted(ddir.glob("live*.csv")):
         for sess, frame in mirror_frames_from_csv(f):
             if (f.name, sess) in LABELS and frame.sum() > 20:
-                real.append((frame, LABELS[(f.name, sess)]))
-    for frame, label in real:
-        # old captures are in raw (transposed) orientation; rotate to upright
-        frame = np.rot90(frame.reshape(14, 14), 1).flatten()
+                real.append((frame, LABELS[(f.name, sess)], True))
+    real += [(f, l, False) for f, l in real_txt_frames()]
+    for frame, label, do_rot in real:
+        if do_rot:
+            # old captures are in raw (transposed) orientation; rotate to upright
+            frame = np.rot90(frame.reshape(14, 14), 1).flatten()
         X.append(frame / 15.0); Y.append(label)
-        for dx in (-1, 0, 1):
-            for dy in (-1, 0, 1):
+        for dx in (-2, -1, 0, 1, 2):
+            for dy in (-2, -1, 0, 1, 2):
                 f2 = np.roll(np.roll(frame.reshape(14, 14), dy, 0), dx, 1).flatten()
                 X.append(f2 / 15.0); Y.append(label)
+        # thickened variant of the real stroke
+        f3 = np.maximum(frame.reshape(14, 14), np.roll(frame.reshape(14, 14), 1, 0))
+        f3 = np.maximum(f3, np.roll(f3, 1, 1))
+        X.append(f3.flatten() / 15.0); Y.append(label)
     for d in range(10):
         for thick in (1, 2, 3):
             for dx in (-1, 0, 1):
