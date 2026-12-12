@@ -94,15 +94,21 @@ def build_dataset():
         if do_rot:
             # old captures are in raw (transposed) orientation; rotate to upright
             frame = np.rot90(frame.reshape(14, 14), 1).flatten()
-        X.append(frame / 15.0); Y.append(label)
-        for dx in (-2, -1, 0, 1, 2):
-            for dy in (-2, -1, 0, 1, 2):
-                f2 = np.roll(np.roll(frame.reshape(14, 14), dy, 0), dx, 1).flatten()
-                X.append(f2 / 15.0); Y.append(label)
-        # thickened variant of the real stroke
-        f3 = np.maximum(frame.reshape(14, 14), np.roll(frame.reshape(14, 14), 1, 0))
-        f3 = np.maximum(f3, np.roll(f3, 1, 1))
-        X.append(f3.flatten() / 15.0); Y.append(label)
+        g = frame.reshape(14, 14)
+        # repeat real samples with strong augmentation: wide jitter + thickening,
+        # so the model does not overfit to a single stroke placement
+        for _ in range(3):
+            X.append(frame / 15.0); Y.append(label)
+            for dx in (-3, -2, -1, 0, 1, 2, 3):
+                for dy in (-3, -2, -1, 0, 1, 2, 3):
+                    f2 = np.roll(np.roll(g, dy, 0), dx, 1).flatten()
+                    X.append(f2 / 15.0); Y.append(label)
+            f3 = np.maximum(g, np.roll(g, 1, 0))
+            f3 = np.maximum(f3, np.roll(f3, 1, 1))
+            X.append(f3.flatten() / 15.0); Y.append(label)
+            f4 = np.maximum(g, np.roll(g, 0, 1))
+            f4 = np.maximum(f4, np.roll(f4, 0, 1))
+            X.append(f4.flatten() / 15.0); Y.append(label)
     for d in range(10):
         for thick in (1, 2, 3):
             for dx in (-1, 0, 1):
