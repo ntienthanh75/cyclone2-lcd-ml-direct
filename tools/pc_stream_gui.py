@@ -365,6 +365,9 @@ def main() -> int:
                         pcpred.config(text=f"PC model: digit={d} conf={c} margin={m}")
                 elif t == "big":
                     sess = p["session"]
+                    # a fresh chunk 0 restarts the frame (protects against re-sent/mixed chunks)
+                    if p["chunk"] == 0:
+                        state.setdefault("big_chunks", {})[sess] = {}
                     chunks = state.setdefault("big_chunks", {}).setdefault(sess, {})
                     chunks[p["chunk"]] = p["words"]
                     if len(chunks) == 2:  # both 80x60 chunks received -> assemble and draw

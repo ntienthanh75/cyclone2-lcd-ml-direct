@@ -112,7 +112,7 @@ module pc_stream_link #(parameter integer PACKETS_ENABLE = 1,
             end
             if (mirror_done_p) begin
                 mirror_pending <= 1'b0; frame_done <= 1'b0; mirror_sent <= 1'b1;
-            end else if (stream_start && !frame_active) begin
+            end else if (stream_start && !frame_active && !big_pending) begin
                 mirror_pending <= 1'b1; big_pending <= 1'b1;
             end else if (stream_done) begin
                 frame_done <= 1'b1;
