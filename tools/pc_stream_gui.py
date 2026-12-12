@@ -148,6 +148,7 @@ def poller(q: queue.Queue, stop: threading.Event):
     tmpgen = (Path(tempfile.gettempdir()) / f"pc_stream_gui_{os.getpid()}_{n}.csv"
               for n in itertools.count())
     buf = []  # rolling buffer: packets may straddle capture boundaries
+    stuck = 0  # polls with no parse progress while head marker is incomplete
     while not stop.is_set():
         try:
             words = capture_once(next(tmpgen))
@@ -176,6 +177,16 @@ def poller(q: queue.Queue, stop: threading.Event):
                                     "words": buf[i + 3:i + BIG_WORDS - 1]}); i += BIG_WORDS
                 else:
                     i += 1
+            if i == 0 and buf and buf[0] in (MIRROR_MARKER, RESULT_MARKER, POINT_MARKER, 0x4A4A, BIG_MARKER):
+                stuck += 1
+                if stuck > 40:
+                    # head marker never completed (aborted send): drop it and resync
+                    log("poller: dropping stuck marker 0x%04X" % buf[0])
+                    buf = buf[1:]
+                    stuck = 0
+                    continue
+            else:
+                stuck = 0
             buf = buf[i:]
             for p in packets:
                 if p["type"] == "point":
