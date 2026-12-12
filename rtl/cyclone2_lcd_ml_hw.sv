@@ -121,7 +121,19 @@ module cyclone2_lcd_ml_hw #(
     assign start_stream  = (joy_prev[0] && !joy_sync[0]) || (fx2_cmd_finish && !ml_busy);
     assign clear_frame   = (joy_prev[1] && !joy_sync[1]) ||
                            (joy_prev[2] && !joy_sync[2]) || fx2_cmd_clear;
-    assign pipeline_reset_n = reset_n && !shutdown_latched;
+    // soft reset (host writes 0xFFFF) pulses pipeline_reset_n low for 256 cycles
+    // so ALL state clears: adapter frame, big_ram, ML core, stream link
+    logic [7:0] srst_cnt;
+    logic       srst_active;
+    always_ff @(posedge proc_clk or negedge reset_n) begin
+        if (!reset_n) begin srst_active <= 1'b0; srst_cnt <= 8'd0; end
+        else if (soft_rst) begin srst_active <= 1'b1; srst_cnt <= 8'd0; end
+        else if (srst_active) begin
+            if (srst_cnt == 8'd255) srst_active <= 1'b0;
+            else srst_cnt <= srst_cnt + 8'd1;
+        end
+    end
+    assign pipeline_reset_n = reset_n && !shutdown_latched && !srst_active;
 
     logic       result_valid, result_accepted;
     logic       stream_done, input_frame_valid;

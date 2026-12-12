@@ -218,11 +218,12 @@ def main() -> int:
     live = tk.Canvas(top, width=W_PX, height=H_PX, bg="white",
                      highlightthickness=1, highlightbackground="#888")
     live.pack(side=tk.LEFT, padx=6, pady=6)
+    tk.Label(top, text=f"LCD frame 80x60 (320x240 / 4x4), canvas {W_PX}x{H_PX}px").pack()
     right = tk.Frame(top); right.pack(side=tk.LEFT)
     frame_cv = tk.Canvas(right, width=W_PX // 2, height=H_PX // 2, bg="white",
                          highlightthickness=1, highlightbackground="#888")
     frame_cv.pack(padx=6, pady=6)
-    tk.Label(right, text="ML frame 14x14").pack()
+    tk.Label(right, text="ML frame 14x14 (196->32->10 input), canvas %dx%d" % (W_PX // 2, H_PX // 2)).pack()
     result = tk.Label(right, text="", font=("Consolas", 22, "bold"), fg="#0a7")
     result.pack()
     pcpred = tk.Label(right, text="", font=("Consolas", 13), fg="#06c")
@@ -342,16 +343,9 @@ def main() -> int:
                     # full-res live stroke collected from point packets (kept after submit)
                     (fdir / f"full{sess:04X}.txt").write_text(
                         "".join(f"{v:X}" for row in state["bmp"] for v in row) + "\n")
-                    # draw the 14x14 mirror upscaled onto the big canvas (black),
-                    # upright + fitted + centered like the ML canvas -- this is the
-                    # same frame the ML core consumed, so it always matches the LCD
-                    s = min(W_PX / N, H_PX / N)
-                    ox, oy = (W_PX - N * s) / 2, (H_PX - N * s) / 2
-                    for r in range(N):
-                        for c in range(N):
-                            if p["pixels"][r * N + c]:
-                                live.create_rectangle(ox + c * s, oy + r * s, ox + (c + 1) * s, oy + (r + 1) * s,
-                                                      fill="black", outline="")
+                    # big canvas stays independent: it shows only the 80x60 LCD
+                    # frame (drawn in the big-packet handler); the 14x14 mirror
+                    # goes to the small ML canvas only (draw_frame above)
                     log(f"mirror session=0x{sess:04X} cells={sum(1 for v in p['pixels'] if v)}")
                 elif t == "result":
                     sess = p["session"]
@@ -387,10 +381,17 @@ def main() -> int:
                         bits = bits[:4800]
                         fdir = Path("D:/fpga/gui_frames"); fdir.mkdir(exist_ok=True)
                         (fdir / f"big{sess:04X}.txt").write_text("".join(map(str, bits)) + "\n")
-                        # 80x60 big frame: save file + PC-filter only (its big_ram can
-                        # hold stale points and is offset vs the mirror, so it is NOT
-                        # drawn on the canvas -- the canvas shows the 14x14 mirror)
-                        pass
+                        # 80x60 LCD frame on the big canvas, upright (row->y, col->x),
+                        # fitted+centered -- same orientation as the ML canvas so the
+                        # two can be cross-checked visually
+                        s = min(W_PX / 60, H_PX / 80)
+                        ox, oy = (W_PX - 60 * s) / 2, (H_PX - 80 * s) / 2
+                        for r in range(80):
+                            row = bits[r * 60:(r + 1) * 60]
+                            for c in range(60):
+                                if row[c]:
+                                    live.create_rectangle(ox + c * s, oy + r * s, ox + (c + 1) * s, oy + (r + 1) * s,
+                                                          fill="black", outline="")
                         # PC-side filter: big 80x60 frame -> 14x14 in FPGA cell order
                         # (cell = (13-mx)*14+my; big row R ~ x=(79-R)*4, col C ~ y=C*4)
                         pc = [0] * 196
