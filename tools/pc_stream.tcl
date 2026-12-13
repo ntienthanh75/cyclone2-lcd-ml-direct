@@ -49,6 +49,7 @@ if {$action eq "read"} {
         set word [uint_bits [string range $b 16 31]]
         if {$seq != $last} {
             puts $fh "$seq,[format 0x%04X $word]"
+            flush $fh
             set last $seq
             incr got
             set idle 0

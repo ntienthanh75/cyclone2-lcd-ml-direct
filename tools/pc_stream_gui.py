@@ -83,7 +83,7 @@ def capture_once(out: Path) -> list:
     cmd = [str(STP), "-t", str(ROOT / "tools" / "pc_stream.tcl"), "read", str(out), str(WORDS)]
     try:
         res = subprocess.run(cmd, cwd=ROOT, stdout=subprocess.PIPE,
-                             stderr=subprocess.STDOUT, text=True, timeout=20)
+                             stderr=subprocess.STDOUT, text=True, timeout=90)
     except subprocess.TimeoutExpired:
         if out.exists():
             try:
@@ -158,7 +158,7 @@ def poller(q: queue.Queue, stop: threading.Event):
                 # incomplete for many idle polls, the send was aborted -> drop it
                 if buf and buf[0] in (MIRROR_MARKER, RESULT_MARKER, POINT_MARKER, 0x4A4A, BIG_MARKER):
                     stuck += 1
-                    if stuck > 60:
+                    if stuck > 200:
                         log("poller: dropping stuck marker 0x%04X" % buf[0])
                         buf = buf[1:]
                         stuck = 0
