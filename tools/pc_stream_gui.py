@@ -347,6 +347,12 @@ def main() -> int:
                     draw_frame(p["pixels"])
                     fdir = Path("D:/fpga/gui_frames"); fdir.mkdir(exist_ok=True)
                     (fdir / f"s{sess:04X}.txt").write_text("".join(f"{v:X}" for v in p["pixels"]) + "\n")
+                    # PC model cross-check: run the same MIFs on this exact mirror
+                    # frame (the frame the FPGA ML core consumed) -> must match FPGA
+                    if MODEL is not None:
+                        w1, b1, w2, b2 = MODEL
+                        d, c, m, _ = predict_int(p["pixels"], w1, b1, w2, b2)
+                        pcpred.config(text=f"PC model: digit={d} conf={c} margin={m}")
                     # full-res live stroke collected from point packets (kept after submit)
                     (fdir / f"full{sess:04X}.txt").write_text(
                         "".join(f"{v:X}" for row in state["bmp"] for v in row) + "\n")
@@ -368,12 +374,6 @@ def main() -> int:
                         hist.delete(str(sess))
                     hist.insert("", tk.END, iid=str(sess),
                                 values=(f"0x{sess:04X}", p["digit"], p["confidence"], p["margin"], "", ""))
-                    if MODEL is not None and (fdir := Path("D:/fpga/gui_frames")) and (fdir / f"s{sess:04X}.txt").exists():
-                        s = (fdir / f"s{sess:04X}.txt").read_text().strip()
-                        fr = [int(c, 16) for c in s]
-                        w1, b1, w2, b2 = MODEL
-                        d, c, m, _ = predict_int(fr, w1, b1, w2, b2)
-                        pcpred.config(text=f"PC model: digit={d} conf={c} margin={m}")
                 elif t == "big":
                     sess = p["session"]
                     # a fresh chunk 0 restarts the frame (protects against re-sent/mixed chunks)
