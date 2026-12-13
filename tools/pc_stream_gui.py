@@ -225,7 +225,7 @@ def main() -> int:
     live = tk.Canvas(top, width=W_PX, height=H_PX, bg="white",
                      highlightthickness=1, highlightbackground="#888")
     live.pack(side=tk.LEFT, padx=6, pady=6)
-    tk.Label(top, text=f"Submitted frame 14x14 (upscaled), canvas {W_PX}x{H_PX}px -- same frame the ML core consumed").pack()
+    tk.Label(top, text=f"LCD frame 80x60 raw (320x240 / 4x4), canvas {W_PX}x{H_PX}px").pack()
     right = tk.Frame(top); right.pack(side=tk.LEFT)
     frame_cv = tk.Canvas(right, width=W_PX // 2, height=H_PX // 2, bg="white",
                          highlightthickness=1, highlightbackground="#888")
@@ -356,18 +356,6 @@ def main() -> int:
                     # full-res live stroke collected from point packets (kept after submit)
                     (fdir / f"full{sess:04X}.txt").write_text(
                         "".join(f"{v:X}" for row in state["bmp"] for v in row) + "\n")
-                    # big canvas shows the submitted 14x14 mirror upscaled (black,
-                    # fitted+centered) -- identical to the ML core input, so it is
-                    # always a faithful picture; the raw 80x60 LCD frame is only
-                    # saved to file (big*.txt) because its live-point buffer can
-                    # diverge slightly from the adapter frame
-                    s = min(W_PX / N, H_PX / N)
-                    ox, oy = (W_PX - N * s) / 2, (H_PX - N * s) / 2
-                    for r in range(N):
-                        for c in range(N):
-                            if p["pixels"][r * N + c]:
-                                live.create_rectangle(ox + c * s, oy + r * s, ox + (c + 1) * s, oy + (r + 1) * s,
-                                                      fill="black", outline="")
                     log(f"mirror session=0x{sess:04X} cells={sum(1 for v in p['pixels'] if v)}")
                 elif t == "result":
                     sess = p["session"]
@@ -399,8 +387,16 @@ def main() -> int:
                         bits = bits[:4800]
                         fdir = Path("D:/fpga/gui_frames"); fdir.mkdir(exist_ok=True)
                         (fdir / f"big{sess:04X}.txt").write_text("".join(map(str, bits)) + "\n")
-                        # 80x60 frame is saved to file only (see mirror handler note);
-                        # the big canvas shows the 14x14 mirror upscaled instead
+                        # 80x60 raw LCD frame on the big canvas, upright (row->y, col->x),
+                        # fitted+centered -- may contain stray live points, by design
+                        s = min(W_PX / 60, H_PX / 80)
+                        ox, oy = (W_PX - 60 * s) / 2, (H_PX - 80 * s) / 2
+                        for r in range(80):
+                            row = bits[r * 60:(r + 1) * 60]
+                            for c in range(60):
+                                if row[c]:
+                                    live.create_rectangle(ox + c * s, oy + r * s, ox + (c + 1) * s, oy + (r + 1) * s,
+                                                          fill="black", outline="")
                         # PC-side filter: big 80x60 frame -> 14x14 in FPGA cell order
                         # (cell = (13-mx)*14+my; big row R ~ x=(79-R)*4, col C ~ y=C*4)
                         pc = [0] * 196
