@@ -364,6 +364,8 @@ def main() -> int:
                     state["last_sess"] = sess
                     acc = "OK" if p["accepted"] else "rejected"
                     result.config(text=f"FPGA: digit={p['digit']} ({acc}, conf {p['confidence']})")
+                    if hist.exists(str(sess)):
+                        hist.delete(str(sess))
                     hist.insert("", tk.END, iid=str(sess),
                                 values=(f"0x{sess:04X}", p["digit"], p["confidence"], p["margin"], "", ""))
                     if MODEL is not None and (fdir := Path("D:/fpga/gui_frames")) and (fdir / f"s{sess:04X}.txt").exists():
