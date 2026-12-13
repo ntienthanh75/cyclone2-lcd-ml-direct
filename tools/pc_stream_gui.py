@@ -337,7 +337,7 @@ def main() -> int:
                                     state["bmp"][y + dy][x + dx] = 1
                 elif t == "mirror":
                     sess = p["session"]
-                    if state["last_sess"] is not None and sess < state["last_sess"]:
+                    if state["last_sess"] is not None and sess <= state["last_sess"]:
                         # FPGA rebooted (reprogram/soft reset): session seq restarted
                         state["seen_mirror"].clear(); state["seen_result"].clear()
                     if sess in state["seen_mirror"]:
@@ -356,7 +356,7 @@ def main() -> int:
                     log(f"mirror session=0x{sess:04X} cells={sum(1 for v in p['pixels'] if v)}")
                 elif t == "result":
                     sess = p["session"]
-                    if state["last_sess"] is not None and sess < state["last_sess"]:
+                    if state["last_sess"] is not None and sess <= state["last_sess"]:
                         state["seen_mirror"].clear(); state["seen_result"].clear()
                     if sess in state["seen_result"]:
                         continue
