@@ -76,7 +76,7 @@ module pc_stream_link #(parameter integer PACKETS_ENABLE = 1,
     logic [8:0]  big_wr_addr;
     logic [15:0] big_wr_data;
     logic [1:0]  big_wr_st;
-    wire big_pt_write = PACKETS_ENABLE && point_valid && point_x < 9'd320 && point_y < 9'd240
+    wire big_pt_write = PACKETS_ENABLE && point_valid && !frame_active && point_x < 9'd320 && point_y < 9'd240
                         && {point_y, point_x} != 18'd0;
 
     logic [15:0] session_q, frame_session;
