@@ -115,10 +115,11 @@ module cyclone2_lcd_ml_hw #(
     end
     logic fx2_cmd_finish, fx2_cmd_clear;
     logic ml_busy;
+    logic stream_busy_w;
     // PC finish is accepted only when the ML pipeline is idle, so a result
     // always belongs to the frame whose session was latched at stream start
     wire [7:0] joy_edge = {~joy_prev & joy_sync, joy_prev & ~joy_sync}; // [7:4]=release [3:0]=press
-    assign start_stream  = (joy_prev[0] && !joy_sync[0]) || (fx2_cmd_finish && !ml_busy);
+    assign start_stream  = ((joy_prev[0] && !joy_sync[0]) || (fx2_cmd_finish && !ml_busy)) && !stream_busy_w;
     assign clear_frame   = (joy_prev[1] && !joy_sync[1]) ||
                            (joy_prev[2] && !joy_sync[2]) || fx2_cmd_clear;
     // soft reset (host writes 0xFFFF) pulses pipeline_reset_n low for 256 cycles
@@ -262,7 +263,7 @@ module cyclone2_lcd_ml_hw #(
         .conversion_ordinal_debug(conversion_ordinal_debug), .reader_busy_debug(reader_busy_debug),
         .sample_valid_debug(sample_valid_debug), .raw_x_debug(raw_x_debug), .raw_y_debug(raw_y_debug),
         .point_valid(point_valid), .point_x(point_x), .point_y(point_y),
-        .stream_done(stream_done), .input_frame_valid(input_frame_valid),
+        .stream_done(stream_done), .stream_busy(stream_busy_w), .input_frame_valid(input_frame_valid),
         .input_pixel_index(input_pixel_index), .input_pixel(input_pixel)
     );
 
@@ -358,7 +359,7 @@ module cyclone2_lcd_ml_hw #(
         // FX2 on: JTAG carries live points + control only (bulk mirror/result via FX2)
         pc_stream_link #(.PACKETS_ENABLE(FX2_ENABLE ? 0 : 1)) stream_link (
             .clk(proc_clk), .reset_n(pipeline_reset_n),
-            .stream_start(start_stream), .stream_done(stream_done),
+            .stream_start(start_stream), .stream_done(stream_done), .stream_busy(stream_busy_w),
             .input_frame_valid(input_frame_valid),
             .input_pixel_index(input_pixel_index), .input_pixel(input_pixel),
             .result_valid(result_valid), .result_accepted(result_accepted),

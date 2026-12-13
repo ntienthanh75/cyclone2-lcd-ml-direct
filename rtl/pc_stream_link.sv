@@ -19,6 +19,7 @@ module pc_stream_link #(parameter integer PACKETS_ENABLE = 1,
     // pipeline taps (same as the FX2 link)
     input  logic        stream_start,
     input  logic        stream_done,
+    input  logic        stream_busy,   // adapter stream window (same net the 14x14 frame uses)
     input  logic        input_frame_valid,
     input  logic [7:0]  input_pixel_index,
     input  logic [3:0]  input_pixel,
@@ -76,7 +77,9 @@ module pc_stream_link #(parameter integer PACKETS_ENABLE = 1,
     logic [8:0]  big_wr_addr;
     logic [15:0] big_wr_data;
     logic [1:0]  big_wr_st;
-    wire big_pt_write = PACKETS_ENABLE && point_valid && !frame_active && point_x < 9'd320 && point_y < 9'd240
+    // same enable as the 14x14 adapter frame (point_valid && !stream_busy) so the
+    // 80x60 buffer always holds exactly the same points as the ML frame
+    wire big_pt_write = PACKETS_ENABLE && point_valid && !stream_busy && point_x < 9'd320 && point_y < 9'd240
                         && {point_y, point_x} != 18'd0;
 
     logic [15:0] session_q, frame_session;
@@ -106,14 +109,13 @@ module pc_stream_link #(parameter integer PACKETS_ENABLE = 1,
                 if (big_clear_cnt == 9'd303) begin big_clearing <= 1'b0; big_clear_cnt <= 9'd0; end
                 else big_clear_cnt <= big_clear_cnt + 9'd1;
             end else if (PACKETS_ENABLE && (joy_event[1] || joy_event[2])) begin
-                big_clearing <= 1'b1; big_clear_cnt <= 9'd0;
-            end else if (PACKETS_ENABLE && big_done_p) begin
+                // clear exactly like the adapter frame (clear_frame), never on submit
                 big_clearing <= 1'b1; big_clear_cnt <= 9'd0;
             end
             if (mirror_done_p) begin
-                mirror_pending <= 1'b0; frame_done <= 1'b0; mirror_sent <= 1'b1;
-            end else if (stream_start && !frame_active && !big_pending) begin
-                mirror_pending <= 1'b1; big_pending <= 1'b1;
+                mirror_pending <= 1'b0; mirror_sent <= 1'b1;
+            end else if (stream_start && !frame_active) begin
+                mirror_pending <= 1'b1; big_pending <= 1'b1; frame_done <= 1'b0;
             end else if (stream_done) begin
                 frame_done <= 1'b1;
             end
@@ -272,21 +274,21 @@ module pc_stream_link #(parameter integer PACKETS_ENABLE = 1,
                 joy_latched <= 8'd0;
             case (st)
                 ST_IDLE: begin
-                    if (PACKETS_ENABLE && res_latch && !res_done_p) begin
+                    if (window_ok && PACKETS_ENABLE && res_latch && !res_done_p) begin
                         pkt <= PKT_RESULT; total <= 8'd12; count <= 8'd0;
                         word_q <= 16'hC33C; seq <= seq + 16'd1;
                         st <= ST_SEND;
-                    end else if (PACKETS_ENABLE && mirror_pending && frame_done && !mirror_done_p) begin
+                    end else if (window_ok && PACKETS_ENABLE && mirror_pending && frame_done && !mirror_done_p) begin
                         pkt <= PKT_MIRROR; total <= 8'd108; count <= 8'd0;
                         pix_ptr <= 8'd0;
                         word_q <= 16'h5AA5; seq <= seq + 16'd1;
                         st <= ST_SEND;
-                    end else if (PACKETS_ENABLE && big_pending && mirror_sent) begin
+                    end else if (window_ok && PACKETS_ENABLE && big_pending && mirror_sent) begin
                         // after the 14x14 mirror: send the 80x60 display frame (2 chunks)
                         pkt <= 3'd4; total <= 8'd156; count <= 8'd0;
                         word_q <= 16'h5B5B; seq <= seq + 16'd1;
                         st <= ST_SEND;
-                    end else if (joy_latched != 8'd0) begin
+                    end else if (window_ok && joy_latched != 8'd0) begin
                         // joystick event packet: 0x4A4A, channel
                         pkt <= PKT_JOY; total <= 8'd2; count <= 8'd0;
                         word_q <= 16'h4A4A; seq <= seq + 16'd1;

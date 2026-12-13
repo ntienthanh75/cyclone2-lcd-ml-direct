@@ -37,11 +37,11 @@ module touch_ml_scanpipe_top #(
     output logic [31:0] result_cycles,
     // frame stream tap for the FX2 mirror (read-only consumer)
     output logic       stream_done,
+    output logic       stream_busy,
     output logic       input_frame_valid,
     output logic [7:0] input_pixel_index,
     output logic [3:0] input_pixel
 );
-    logic stream_busy;
     logic input_frame_last;
 
     touch_capture_top #(.CLOCK_DIV(TOUCH_CLOCK_DIV), .RELEASE_CONFIRM_CYCLES(RELEASE_CONFIRM_CYCLES),
