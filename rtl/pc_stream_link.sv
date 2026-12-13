@@ -272,6 +272,10 @@ module pc_stream_link #(parameter integer PACKETS_ENABLE = 1,
             if (joy_event != 8'd0) joy_latched <= joy_latched | joy_event;
             if (st == ST_SEND && pkt == PKT_JOY && count + 8'd1 >= total && window_ok)
                 joy_latched <= 8'd0;
+            // a new session always restarts the big frame at chunk 0, even if a
+            // previous send was interrupted with big_chunk left at 1
+            if (st == ST_IDLE && stream_start && !frame_active)
+                big_chunk <= 2'd0;
             case (st)
                 ST_IDLE: begin
                     if (window_ok && PACKETS_ENABLE && res_latch && !res_done_p) begin

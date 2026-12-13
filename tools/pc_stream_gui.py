@@ -340,6 +340,7 @@ def main() -> int:
                     if state["last_sess"] is not None and sess <= state["last_sess"]:
                         # FPGA rebooted (reprogram/soft reset): session seq restarted
                         state["seen_mirror"].clear(); state["seen_result"].clear()
+                        state.setdefault("big_chunks", {}).clear()
                     if sess in state["seen_mirror"]:
                         continue
                     state["seen_mirror"].add(sess)
@@ -361,6 +362,7 @@ def main() -> int:
                     sess = p["session"]
                     if state["last_sess"] is not None and sess <= state["last_sess"]:
                         state["seen_mirror"].clear(); state["seen_result"].clear()
+                        state.setdefault("big_chunks", {}).clear()
                     if sess in state["seen_result"]:
                         continue
                     state["seen_result"].add(sess)
@@ -373,12 +375,16 @@ def main() -> int:
                                 values=(f"0x{sess:04X}", p["digit"], p["confidence"], p["margin"], "", ""))
                 elif t == "big":
                     sess = p["session"]
-                    # a fresh chunk 0 restarts the frame (protects against re-sent/mixed chunks)
-                    if p["chunk"] == 0:
-                        state.setdefault("big_chunks", {})[sess] = {}
-                    chunks = state.setdefault("big_chunks", {}).setdefault(sess, {})
+                    # order-independent assembly: chunks may arrive 0->1 or 1->0
+                    # (big_chunk can be left at 1 by an interrupted previous send);
+                    # only a chunk 0 AFTER a completed 2-chunk frame restarts it
+                    bc = state.setdefault("big_chunks", {})
+                    chunks = bc.setdefault(sess, {})
+                    if p["chunk"] == 0 and len(chunks) >= 2:
+                        chunks = {}
+                        bc[sess] = chunks
                     chunks[p["chunk"]] = p["words"]
-                    if len(chunks) == 2:  # both 80x60 chunks received -> assemble and draw
+                    if set(chunks.keys()) == {0, 1}:  # both 80x60 chunks received -> assemble and draw
                         bits = []
                         for ch in (0, 1):
                             for wd in chunks[ch]:
@@ -387,8 +393,10 @@ def main() -> int:
                         bits = bits[:4800]
                         fdir = Path("D:/fpga/gui_frames"); fdir.mkdir(exist_ok=True)
                         (fdir / f"big{sess:04X}.txt").write_text("".join(map(str, bits)) + "\n")
-                        # 80x60 raw LCD frame on the big canvas, upright (row->y, col->x),
-                        # fitted+centered -- may contain stray live points, by design
+                        # 80x60 raw LCD frame on the big canvas, same cell convention as
+                        # the 14x14 mirror (bit i = r*60+c drawn at canvas x=c, y=r) --
+                        # this orientation is what the ML model was trained on; the
+                        # frame may contain stray live points, by design
                         s = min(W_PX / 60, H_PX / 80)
                         ox, oy = (W_PX - 60 * s) / 2, (H_PX - 80 * s) / 2
                         for r in range(80):
