@@ -77,6 +77,9 @@ module pc_stream_link #(parameter integer PACKETS_ENABLE = 1,
     logic [8:0]  big_wr_addr;
     logic [15:0] big_wr_data;
     logic [1:0]  big_wr_st;
+    logic        big_pend_v;      // one-deep pending point during the 3-cycle RMW
+    logic [12:0] big_pend_idx;
+    logic [12:0] big_pend_store;  // index whose bit is written at the RMW commit cycle
     // same enable as the 14x14 adapter frame (point_valid && !stream_busy) so the
     // 80x60 buffer always holds exactly the same points as the ML frame
     wire big_pt_write = PACKETS_ENABLE && point_valid && !stream_busy && point_x < 9'd320 && point_y < 9'd240
@@ -247,6 +250,7 @@ module pc_stream_link #(parameter integer PACKETS_ENABLE = 1,
             seq <= 16'd0; word_q <= 16'h0000; pix_ptr <= 8'd0; joy_latched <= 8'd0;
             res_done_p <= 1'b0; mirror_done_p <= 1'b0; big_done_p <= 1'b0; big_chunk <= 2'd0;
             big_q <= 16'h0000; big_rd_addr <= 9'd0; big_wr_we <= 1'b0; big_wr_addr <= 9'd0;
+            big_pend_v <= 1'b0; big_pend_idx <= 13'd0; big_pend_store <= 13'd0;
         end else begin
             res_done_p <= 1'b0; mirror_done_p <= 1'b0; big_done_p <= 1'b0;
             // single-port RAM: registered read + plain write (RMW over 3 cycles)
@@ -254,16 +258,33 @@ module pc_stream_link #(parameter integer PACKETS_ENABLE = 1,
             if (big_wr_we) big_ram[big_wr_addr] <= big_wr_data;
             if (big_clearing) begin
                 big_wr_st <= 2'd0; big_wr_we <= 1'b1; big_wr_addr <= big_clear_cnt; big_wr_data <= 16'h0000;
+                big_pend_v <= 1'b0;
             end else begin
+                // one-deep pending latch (same idea as lcd_live_writer): a point
+                // arriving during the 3-cycle RMW is queued, not dropped, so an
+                // isolated tap dot is never lost from the 80x60 frame
+                if (big_wr_st != 2'd0 && big_pt_write && !big_sending) begin
+                    big_pend_v <= 1'b1; big_pend_idx <= big_idx;
+                end
                 case (big_wr_st)
-                    2'd0: if (big_pt_write && !big_sending) begin
+                    2'd0: begin
+                        // pend branch must also wait for !big_sending: the TX prefetch
+                        // owns big_rd_addr during sending, starting an RMW then would
+                        // corrupt the commit word
+                        if (big_pend_v && !big_sending) begin
+                            big_wr_st <= 2'd1; big_wr_we <= 1'b0; big_pend_v <= 1'b0;
+                            big_wr_addr <= big_pend_idx[12:4]; big_rd_addr <= big_pend_idx[12:4];
+                            big_pend_store <= big_pend_idx;
+                        end else if (big_pt_write && !big_sending) begin
                             big_wr_st <= 2'd1; big_wr_we <= 1'b0;
                             big_wr_addr <= big_idx[12:4]; big_rd_addr <= big_idx[12:4];
+                            big_pend_store <= big_idx;
                         end
+                    end
                     2'd1: begin big_wr_st <= 2'd2; big_wr_we <= 1'b0; end
                     default: begin
                         big_wr_st <= 2'd0; big_wr_we <= 1'b1;
-                        big_wr_data <= big_q | (16'h0001 << big_idx[3:0]);
+                        big_wr_data <= big_q | (16'h0001 << big_pend_store[3:0]);
                     end
                 endcase
             end

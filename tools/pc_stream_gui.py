@@ -397,46 +397,16 @@ def main() -> int:
                         # storage bit i = r*60+c (r = 79-(x>>2), c = y>>2) is drawn at
                         # canvas (x=c, y=r) -- the SAME convention as the 14x14 mirror
                         # (cell (13-mx)*14+my drawn at x=c, y=r) and the physical LCD
-                        # (GRAM x=point_y, y=315-point_x). Codex-verified: corr(big
-                        # col, mirror col)=+0.99 under identity.
-                        # Display filter: drop small isolated specks (resting-pen blob
-                        # at the LCD edge) so the canvas shows only the drawn stroke,
-                        # like the 14x14 mirror -- otherwise the raw frame looks
-                        # "split into two parts".
-                        comps = []  # connected components (8-neighbour) of set bits
-                        seen = [False] * 4800
-                        for i0 in range(4800):
-                            if bits[i0] and not seen[i0]:
-                                stack = [i0]; seen[i0] = True; comp = []
-                                while stack:
-                                    j = stack.pop(); comp.append(j)
-                                    rj, cj = divmod(j, 60)
-                                    for dr in (-1, 0, 1):
-                                        for dc in (-1, 0, 1):
-                                            rr, cc = rj + dr, cj + dc
-                                            if 0 <= rr < 80 and 0 <= cc < 60:
-                                                k = rr * 60 + cc
-                                                if bits[k] and not seen[k]:
-                                                    seen[k] = True; stack.append(k)
-                                comps.append(comp)
-                        comps.sort(key=len, reverse=True)
-                        keep = set()
-                        if comps:
-                            main = comps[0]
-                            keep.update(main)
-                            rs = [j // 60 for j in main]; cs = [j % 60 for j in main]
-                            r0, r1, c0, c1 = min(rs), max(rs), min(cs), max(cs)
-                            for comp in comps[1:]:  # keep taps near the stroke, drop edge specks
-                                rs = [j // 60 for j in comp]; cs = [j % 60 for j in comp]
-                                if (min(rs) <= r1 + 3 and max(rs) >= r0 - 3 and
-                                        min(cs) <= c1 + 3 and max(cs) >= c0 - 3):
-                                    keep.update(comp)
+                        # (GRAM x=point_y, y=315-point_x). Draw ALL set bits: the raw
+                        # frame is faithful to the LCD (digit + intentional tap dots +
+                        # any resting-pen blob), and the RTL now latches pending points
+                        # so no tap is dropped from big_ram.
                         s = min(W_PX / 60, H_PX / 80)
                         ox, oy = (W_PX - 60 * s) / 2, (H_PX - 80 * s) / 2
                         for r in range(80):
                             row = bits[r * 60:(r + 1) * 60]
                             for c in range(60):
-                                if row[c] and (r * 60 + c) in keep:
+                                if row[c]:
                                     live.create_rectangle(ox + c * s, oy + r * s, ox + (c + 1) * s, oy + (r + 1) * s,
                                                           fill="black", outline="")
                         # PC-side filter: big 80x60 frame -> 14x14 in FPGA cell order
