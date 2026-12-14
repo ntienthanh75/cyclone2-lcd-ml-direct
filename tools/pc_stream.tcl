@@ -42,7 +42,10 @@ if {$action eq "read"} {
     set last_ack -1
     set got 0
     set idle 0
-    while {$got < $max_words && $idle < 300000} {
+    # idle cap: each idle read_probe_data is a JTAG round trip (~20us), so
+    # 20000 idles ~0.4s -- the poller re-spawns immediately and keeps the
+    # rolling buffer, nothing is lost (the FPGA holds every word until acked)
+    while {$got < $max_words && $idle < 20000} {
         set b [string trim [read_probe_data -instance_index $instance]]
         if {![regexp {^[01]{32}$} $b]} {error "Malformed probe bitstring: $b"}
         set seq  [uint_bits [string range $b 0 15]]

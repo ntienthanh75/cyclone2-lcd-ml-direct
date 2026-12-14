@@ -42,7 +42,7 @@ from tkinter import ttk, scrolledtext
 N = 14
 SCALE = 1.2
 W_PX, H_PX = int(320 * SCALE), int(240 * SCALE)
-WORDS = 132
+WORDS = 320  # one capture batch covers a full PKT_BIG frame (2x156 words)
 POINT_MARKER = 0x5150
 BIG_MARKER = 0x5B5B
 BIG_WORDS = 156   # 0x5B5B, session, chunk, 152 pixel words, 0xB5B5 (80x60 1-bit frame, 2 chunks)
