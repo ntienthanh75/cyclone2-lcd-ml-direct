@@ -393,54 +393,21 @@ def main() -> int:
                         bits = bits[:4800]
                         fdir = Path("D:/fpga/gui_frames"); fdir.mkdir(exist_ok=True)
                         (fdir / f"big{sess:04X}.txt").write_text("".join(map(str, bits)) + "\n")
-                        # 80x60 raw LCD frame on the big canvas. Storage bit i = r*60+c
-                        # (r = 79-(x>>2), c = y>>2). Empirically (main-stroke IoU 0.53
-                        # vs 0.31 on big0003) the big frame's column is mirrored vs the
-                        # 14x14 mirror canvas, so draw at x = 59-c to match the small
-                        # canvas and the physical LCD. Display-only flip: dumps and the
-                        # PC-filter mapping below still use raw storage orientation.
-                        # Speck filter: keep the largest connected component plus any
-                        # component whose bbox is within 10 cells of it (intentional
-                        # tap dots near the digit); drop isolated specks far away /
-                        # at the LCD edge (resting-pen blob) so the canvas shows the
-                        # drawn figure, not extra edge dots. The RTL pending latch
-                        # ensures tap points are present in big_ram.
-                        comps = []
-                        seen = [False] * 4800
-                        for i0 in range(4800):
-                            if bits[i0] and not seen[i0]:
-                                stack = [i0]; seen[i0] = True; comp = []
-                                while stack:
-                                    j = stack.pop(); comp.append(j)
-                                    rj, cj = divmod(j, 60)
-                                    for dr in (-1, 0, 1):
-                                        for dc in (-1, 0, 1):
-                                            rr, cc = rj + dr, cj + dc
-                                            if 0 <= rr < 80 and 0 <= cc < 60:
-                                                k = rr * 60 + cc
-                                                if bits[k] and not seen[k]:
-                                                    seen[k] = True; stack.append(k)
-                                comps.append(comp)
-                        comps.sort(key=len, reverse=True)
-                        keep = set()
-                        if comps:
-                            main = comps[0]
-                            keep.update(main)
-                            rs = [j // 60 for j in main]; cs = [j % 60 for j in main]
-                            r0, r1, c0, c1 = min(rs), max(rs), min(cs), max(cs)
-                            for comp in comps[1:]:
-                                rs = [j // 60 for j in comp]; cs = [j % 60 for j in comp]
-                                if (min(rs) <= r1 + 10 and max(rs) >= r0 - 10 and
-                                        min(cs) <= c1 + 10 and max(cs) >= c0 - 10):
-                                    keep.update(comp)
+                        # 80x60 raw LCD frame on the big canvas, drawn identity:
+                        # storage bit i = r*60+c with r = 79-(x>>2), c = y>>2, drawn at
+                        # canvas (x=c, y=r). This matches the 14x14 mirror canvas (cell
+                        # (13-mx)*14+my also drawn at x=c, y=r) because both map x -> row
+                        # (flipped) and y -> column. Draw every set bit: the frame is the
+                        # raw LCD content, by design. The GUI assumes the fixed RTL
+                        # readout (no one-word shift workaround here).
                         s = min(W_PX / 60, H_PX / 80)
                         ox, oy = (W_PX - 60 * s) / 2, (H_PX - 80 * s) / 2
                         for r in range(80):
                             row = bits[r * 60:(r + 1) * 60]
                             for c in range(60):
-                                if row[c] and (r * 60 + c) in keep:
-                                    live.create_rectangle(ox + (59 - c) * s, oy + r * s,
-                                                          ox + (60 - c) * s, oy + (r + 1) * s,
+                                if row[c]:
+                                    live.create_rectangle(ox + c * s, oy + r * s,
+                                                          ox + (c + 1) * s, oy + (r + 1) * s,
                                                           fill="black", outline="")
                         # PC-side filter: big 80x60 frame -> 14x14 in FPGA cell order
                         # (cell = (13-mx)*14+my; big row R ~ x=(79-R)*4, col C ~ y=C*4)
