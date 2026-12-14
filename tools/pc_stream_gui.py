@@ -309,10 +309,8 @@ def main() -> int:
             for c in range(N):
                 v = pixels[r * N + c]
                 if v:
-                    # cell = (13-mx)*N+my (model training convention, unchanged);
-                    # drawn mirrored in x (N-1-c) to match the physical LCD panel
                     shade = 255 - min(v, 15) * 17
-                    frame_cv.create_rectangle((N - 1 - c) * cw, r * ch, (N - c) * cw, (r + 1) * ch,
+                    frame_cv.create_rectangle(c * cw, r * ch, (c + 1) * cw, (r + 1) * ch,
                                               fill=f"#{shade:02x}{shade:02x}{shade:02x}", outline="")
 
     def pump():
@@ -395,20 +393,17 @@ def main() -> int:
                         bits = bits[:4800]
                         fdir = Path("D:/fpga/gui_frames"); fdir.mkdir(exist_ok=True)
                         (fdir / f"big{sess:04X}.txt").write_text("".join(map(str, bits)) + "\n")
-                        # 80x60 raw LCD frame on the big canvas. Storage bit i = r*60+c
-                        # with r = 79-(x>>2), c = y>>2 (same cell convention as the ML
-                        # mirror, which the model was trained on). The physical panel
-                        # shows GRAM x mirrored, so the canvas draws x = 59-c to match
-                        # what the user sees on the LCD. Display-only flip: the bit->(x,y)
-                        # mapping used by the PC filter below is unchanged.
+                        # 80x60 raw LCD frame on the big canvas, same cell convention as
+                        # the 14x14 mirror (bit i = r*60+c drawn at canvas x=c, y=r) --
+                        # this orientation is what the ML model was trained on; the
+                        # frame may contain stray live points, by design
                         s = min(W_PX / 60, H_PX / 80)
                         ox, oy = (W_PX - 60 * s) / 2, (H_PX - 80 * s) / 2
                         for r in range(80):
                             row = bits[r * 60:(r + 1) * 60]
                             for c in range(60):
                                 if row[c]:
-                                    live.create_rectangle(ox + (59 - c) * s, oy + r * s,
-                                                          ox + (60 - c) * s, oy + (r + 1) * s,
+                                    live.create_rectangle(ox + c * s, oy + r * s, ox + (c + 1) * s, oy + (r + 1) * s,
                                                           fill="black", outline="")
                         # PC-side filter: big 80x60 frame -> 14x14 in FPGA cell order
                         # (cell = (13-mx)*14+my; big row R ~ x=(79-R)*4, col C ~ y=C*4)
