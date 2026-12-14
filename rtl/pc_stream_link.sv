@@ -196,8 +196,9 @@ module pc_stream_link #(parameter integer PACKETS_ENABLE = 1,
     // next word computed inline (avoid function-in-assign evaluation quirks)
     logic [7:0] cnext;
     assign cnext = count + 8'd1;
+    // address of the data word currently being emitted (packet positions cnext=3..154
+    // carry big_ram[base + cnext - 3]); see the big_sending read-address note below
     wire [8:0] big_word_idx = (big_chunk == 2'd1 ? 9'd152 : 9'd0) + (cnext - 8'd3);
-    wire [8:0] big_word_pf  = (big_chunk == 2'd1 ? 9'd152 : 9'd0) + (cnext - 8'd2); // prefetch 1 ahead
     always_comb begin
         word_next = 16'h0000;
         case (pkt)
@@ -288,8 +289,14 @@ module pc_stream_link #(parameter integer PACKETS_ENABLE = 1,
                     end
                 endcase
             end
+            // Read address tracks the word being emitted. count only advances after a
+            // host ack (window_ok), which takes thousands of JTAG clocks, so between
+            // advances big_rd_addr/big_q (2 register stages) always settle on
+            // big_word_idx before word_q latches big_q. (The old "prefetch 1 ahead"
+            // off-by-one assumed count advanced every clock and shipped the frame
+            // shifted by one 16-bit word.)
             if (big_sending)
-                big_rd_addr <= big_word_pf; // prefetch: big_q lags one cycle behind
+                big_rd_addr <= big_word_idx;
             if (joy_event != 8'd0) joy_latched <= joy_latched | joy_event;
             if (st == ST_SEND && pkt == PKT_JOY && count + 8'd1 >= total && window_ok)
                 joy_latched <= 8'd0;
